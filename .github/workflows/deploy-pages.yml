@@ -6,6 +6,10 @@ on:
     paths:
       - "website/**"
       - "extension/manifest.json"
+      - "extension/package*.json"
+      - "extension/scripts/build-studio.mjs"
+      - "extension/src/studio/**"
+      - "extension/shared/beui/**"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
 
@@ -43,6 +47,16 @@ jobs:
           '
       - name: Bereid GitHub Pages voor
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - name: Bouw de opstellingseditor
+        working-directory: extension
+        run: |
+          npm ci
+          npm run build:studio
       - name: Voeg de website toe
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:

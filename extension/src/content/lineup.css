@@ -1,0 +1,92 @@
+sl-header .po-lineup-link {
+  display: inline-flex;
+  align-self: center;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  padding-inline: 8px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: var(--border-radius-normal, 6px);
+  color: var(--action-neutral-normal, inherit);
+  font: inherit;
+  font-size: .875rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+sl-header > sl-tab-bar > .po-lineup-link {
+  align-self: stretch;
+  flex: 0 0 auto;
+  gap: 8px;
+  padding-inline: 16px;
+  font: var(--body-content-small-semi, 600 .875rem system-ui);
+}
+
+.po-lineup-link svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linejoin: round;
+}
+
+sl-header .po-lineup-link[aria-expanded="true"] {
+  color: var(--action-primary-normal, inherit);
+  background: var(--bg-neutral-weakest, color-mix(in srgb, currentColor 9%, transparent));
+}
+
+#po-lineup-panel {
+  position: fixed;
+  inset: var(--po-lineup-top, 64px) 0 0;
+  z-index: 9;
+  background: #0b1418;
+}
+
+#po-lineup-panel > iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+body:has(#po-lineup-panel) {
+  overflow: hidden;
+}
+
+body:has(#po-lineup-panel) sl-header ~ main {
+  visibility: hidden;
+}
+
+@media (max-width: 1023px) {
+  body:has(sl-tab-bar.show.fixed-to-bottom) #po-lineup-panel {
+    bottom: calc(var(--tab-bar-height, 64px) + var(--safe-area-inset-bottom, 0px));
+  }
+}
+
+sl-header .po-lineup-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+@media (hover: hover) {
+  sl-header .po-lineup-link:hover {
+    background: var(--bg-neutral-weakest, color-mix(in srgb, currentColor 9%, transparent));
+    color: var(--action-neutral-strong, inherit);
+  }
+}
+
+@media (max-width: 767px) {
+  sl-header > .actions > .po-lineup-link {
+    padding-inline: 0;
+  }
+
+  .po-lineup-link span {
+    display: none;
+  }
+}

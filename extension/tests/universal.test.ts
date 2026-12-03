@@ -1,0 +1,34 @@
+import {it,expect,vi,afterEach} from 'vitest';
+import {authorizeCommand} from '../src/universal/commands';
+import {registerStorageWorker} from '../shared/state/worker';
+import {newState,type State} from '../shared/state/schema';
+import {record} from './fixtures';
+import {digest} from '../shared/results/identity';
+const id='a'.repeat(32),popup=`chrome-extension://${id}/popup.html`;
+const sender=(url:string)=>({id,url,frameId:0,tab:{id:1} as chrome.tabs.Tab});
+afterEach(()=>{vi.unstubAllGlobals();vi.resetModules();});
+it('authorizes both providers and rejects lookalike origins, ports, frames and foreign extensions',()=>{
+ const message={protocol:'po/storage',command:{kind:'read'}};
+ for(const url of ['https://leerling.somtoday.nl/cijfers','https://school.magister.net/#/cijfers'])expect(authorizeCommand(message,sender(url),id,popup)).toEqual({kind:'read'});
+ for(const url of ['http://school.magister.net','https://school.magister.net.evil.test','https://school.magister.net:8443','https://leerling.somtoday.nl.evil.test','https://evil.test'])expect(authorizeCommand(message,sender(url),id,popup)).toBeNull();
+ expect(authorizeCommand(message,{...sender('https://school.magister.net'),frameId:1},id,popup)).toBeNull();
+ expect(authorizeCommand(message,{...sender('https://school.magister.net'),id:'foreign'},id,popup)).toBeNull();
+ expect(authorizeCommand({protocol:'po/storage',command:{kind:'reset'}},sender('https://school.magister.net'),id,popup)).toBeNull();
+});
+it('serializes concurrent observations and openings from both platforms and retains both collections',async()=>{
+ let stored=newState();
+ type Reply={ok:boolean;state:State};
+ let listener!:(message:unknown,sender:chrome.runtime.MessageSender,reply:(r:Reply)=>void)=>unknown;
+ vi.stubGlobal('chrome',{runtime:{id,getURL:()=>popup,onMessage:{addListener:(fn:typeof listener)=>{listener=fn;}}},storage:{local:{get:async()=>({poState:structuredClone(stored)}),set:async(data:{poState:State})=>{await Promise.resolve();stored=structuredClone(data.poState);}}}});
+ registerStorageWorker(authorizeCommand);
+ const send=(command:unknown,url:string)=>new Promise<Reply>(reply=>{listener({protocol:'po/storage',command},sender(url),reply);});
+ const urls=['https://leerling.somtoday.nl/cijfers','https://school.magister.net/#/cijfers'];
+ const inputs=await Promise.all(urls.map(async(url,index)=>({key:await digest(stored.salt,url,'key'),scope:await digest(stored.salt,url,'17'),version:await digest(stored.salt,url,'version'),record:record({id:`result-${index}`})})));
+ const observations=await Promise.all(inputs.map((input,index)=>send({kind:'observe',scope:input.scope,surface:'recent',inputs:[input]},urls[index])));
+ expect(observations.every(r=>r.ok)).toBe(true);expect(Object.keys(stored.records)).toHaveLength(2);
+ const openings=await Promise.all(inputs.map(({key,scope,version},index)=>send({kind:'open',key,scope,version,generation:0},urls[index])));
+ expect(openings.every(r=>r.ok)).toBe(true);expect(stored.collection).toHaveLength(2);expect(new Set(stored.collection.map(e=>e.scope)).size).toBe(2);
+ const reset=await send({kind:'reset'},popup);expect(reset.state.resetGeneration).toBe(1);expect(reset.state.collection).toEqual([]);
+ const stale=await Promise.all(inputs.map(({key,scope,version},index)=>send({kind:'open',key,scope,version,generation:0},urls[index])));
+ expect(stale.every(r=>!r.ok)).toBe(true);expect(Object.keys(stored.records)).toHaveLength(2);
+});

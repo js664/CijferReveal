@@ -21,7 +21,8 @@
     "border-beam": "^1.4.1",
     "motion": "^12.23.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.36.0",

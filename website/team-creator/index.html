@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="nl">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <meta name="theme-color" content="#111614">
+ <title>Opstelling · CijferReveal</title>
+ <link rel="stylesheet" href="styles.css">
+ <script type="module" src="script.js"></script>
+</head>
+<body>
+<header class="studio-header">
+ <h1>Opstelling</h1>
+ <div class="studio-tools">
+  <span data-beui-button="ghost"><button type="button" class="quiet" data-action="library">Opgeslagen</button></span>
+  <span data-beui-button="secondary"><button type="button" data-action="save">Opslaan</button></span>
+  <details id="studio-menu" class="studio-menu">
+   <summary>Meer</summary>
+   <div class="menu-items">
+    <button type="button" data-action="share">Deellink kopiëren</button>
+    <button type="button" data-action="image">Afbeelding downloaden</button>
+    <button type="button" data-action="json">JSON downloaden</button>
+    <button type="button" data-action="import">JSON importeren</button>
+    <hr>
+    <button type="button" data-action="sample">Voorbeeldopstelling laden</button>
+    <button type="button" data-action="reset">Opstelling wissen</button>
+   </div>
+  </details>
+ </div>
+</header>
+<main>
+ <div class="workbench">
+  <section class="pitch-zone" aria-labelledby="pitch-title">
+   <div class="pitch-head">
+    <div><h2 id="pitch-title">Mijn opstelling</h2><p id="filled">0 van 11 basisspelers</p></div>
+    <dl class="scores">
+     <div><dt>Beoordeling</dt><dd id="rating" data-score>—</dd></div>
+     <div><dt>Chemie</dt><dd><span id="chemistry-score" data-score>0</span><small> / 33</small></dd></div>
+    </dl>
+   </div>
+   <div class="pitch" id="pitch">
+    <canvas id="links" aria-hidden="true"></canvas>
+    <div id="starters" class="starters" aria-label="Basisspelers"></div>
+   </div>
+  </section>
+  <aside class="studio-sidebar" aria-label="Team instellen">
+   <div class="setup">
+   <label>Teamnaam<input id="squad-name" maxlength="42" autocomplete="off"></label>
+   <label>Formatie<select id="formation"></select></label>
+   <span data-beui-button="primary"><button type="button" class="primary" data-action="players"><span aria-hidden="true">+</span> Speler toevoegen</button></span>
+   <details class="settings-extra">
+    <summary>Chemie-instellingen</summary>
+    <label>Chemieberekening<select id="chemistry"><option value="classic">Clubs, competities en landen</option><option value="position">Alleen positie</option></select></label>
+    <p class="link-key" aria-label="Legenda chemie"><span><i class="strong"></i>Sterk</span><span><i class="partial"></i>Matig</span><span><i class="weak"></i>Zwak</span></p>
+   </details>
+   </div>
+   <dialog id="player-dialog" aria-labelledby="player-title">
+ <div class="dialog-heading"><div><h2 id="player-title">Speler kiezen</h2><p id="player-context"></p></div><button type="button" data-action="close" class="icon-button" aria-label="Sluiten">×</button></div>
+ <div class="dialog-tools"><label>Speler zoeken<input id="player-search" type="search" placeholder="Naam, club of competitie"></label><label>Positie<select id="player-position"></select></label></div>
+ <div id="player-list" class="player-list"></div>
+ <details id="custom-player"><summary>Eigen speler maken</summary>
+ <form id="player-form">
+  <label>Naam<input name="name" required maxlength="42"></label>
+  <label>Positie<select name="position" id="custom-position"></select></label>
+  <label>Beoordeling<input name="rating" type="number" min="1" max="99" value="80" required></label>
+  <label>Club<input name="club" maxlength="32"></label>
+  <label>Competitie<input name="league" maxlength="32"></label>
+  <label>Land<input name="nation" maxlength="32"></label>
+  <button class="primary">Speler aanmaken</button>
+ </form>
+ </details>
+ <div class="dialog-footer"><button type="button" data-action="remove" id="remove-player" hidden>Speler verwijderen</button></div>
+   </dialog>
+  </aside>
+ </div>
+ <div class="dugout">
+  <section aria-labelledby="substitutes-title"><h2 id="substitutes-title">Wissels</h2><div id="substitutes" class="bench"></div></section>
+  <section aria-labelledby="reserves-title"><h2 id="reserves-title">Reserves</h2><div id="reserves" class="bench"></div></section>
+ </div>
+</main>
+<p id="announcement" class="notice" role="status"></p>
+<input id="file-input" type="file" accept=".json,application/json" hidden>
+<dialog id="library-dialog" aria-labelledby="library-title">
+ <div class="dialog-heading"><h2 id="library-title">Opgeslagen opstellingen</h2><button type="button" data-action="close" class="icon-button" aria-label="Sluiten">×</button></div>
+ <div id="saved-list" class="player-list"></div>
+ <div class="dialog-footer"><button type="button" data-action="import">JSON importeren</button></div>
+</dialog>
+<dialog id="confirm-dialog" aria-labelledby="reset-title">
+ <div class="dialog-heading"><h2 id="reset-title">Opstelling wissen?</h2><button type="button" data-action="close" class="icon-button" aria-label="Sluiten">×</button></div>
+ <p>Hiermee maak je het veld en de bank leeg.</p>
+ <div class="dialog-footer"><button type="button" data-action="close">Annuleren</button><button type="button" class="primary" data-action="confirm-reset">Wissen</button></div>
+</dialog>
+</body>
+</html>

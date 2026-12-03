@@ -32,9 +32,10 @@ export function authorizeCommand(message:unknown,sender:chrome.runtime.MessageSe
     if(!object(input)||!hash(input.key)||!hash(input.scope)||!hash(input.version)||!validRecord(input.record)||(c.scope!==null&&input.scope!==c.scope))return null;
     inputs.push({key:input.key,scope:input.scope,version:input.version,record:input.record});
    }
-   const observation=validateObservation({protocol:'po/1',surface:c.surface,scope:c.scope,complete:false,records:inputs.map(input=>input.record)});
+   if(c.recentFamily!==undefined&&url.origin!=='https://leerling.somtoday.nl')return null;
+   const observation=validateObservation({protocol:'po/1',surface:c.surface,scope:c.scope,complete:false,recentFamily:c.recentFamily,records:inputs.map(input=>input.record)});
    if(!observation)return null;
-   return {kind:'observe',scope:observation.scope,surface:observation.surface,inputs:inputs.map((input,index)=>({...input,record:observation.records[index]}))};
+   return {kind:'observe',scope:observation.scope,surface:observation.surface,inputs:inputs.map((input,index)=>({...input,record:observation.records[index]})),...(observation.recentFamily&&{recentFamily:observation.recentFamily})};
   }
   default:return null;
  }

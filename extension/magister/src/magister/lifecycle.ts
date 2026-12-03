@@ -8,5 +8,5 @@ export function loginVisible(root:Document){
 /** A hash alone is not proof: Magister can keep #/cijfers during sign-in. */
 export function gradeAnchor(root:Document,url:Pick<Location,'pathname'|'hash'>):HTMLElement|null{
  if(!gradeRoute(url)||loginVisible(root))return null;
- return [...root.querySelectorAll<HTMLElement>(nativeGradeSelector)].find(node=>node.parentElement&&!node.parentElement.closest(nativeGradeSelector))??null;
+ return [...root.querySelectorAll<HTMLElement>(nativeGradeSelector)].find(node=>node.parentElement&&!node.parentElement.closest(nativeGradeSelector))??root.querySelector<HTMLElement>('#st-grades-container');
 }

@@ -45,6 +45,23 @@ it('same-looking independent tests with different columns remain a DOM ambiguity
 it('multiple raw IDs within the same dossier cannot masquerade as a cross-dossier alias pair',async()=>{
  const s=newState(),inputs=await inject(s,[proven[0],{...proven[0],id:'different-progress-record'}]);expect(Object.keys(s.records)).toHaveLength(2);expect(match(s,inputs)).toBeNull();
 });
+it('replaced IDs in both recent feeds preserve the one opened result without hiding current conflicts',async()=>{
+ const state=newState();
+ await inject(state,proven);
+ const original=queue(state,scope)[0];
+ markOpened(state,original.key,original.version,scope);
+ const replacement=await Promise.all(proven.map(r=>input(state,{...r,id:r.id+'-replacement'})));
+ for(const entry of replacement)await observeLogicalResults(state,[entry],undefined,{scope,family:entry.record.family});
+ expect(Object.keys(state.aliases)).toHaveLength(4);
+ expect(Object.values(state.records).map(r=>[r.key,r.state])).toEqual([[original.key,'opened']]);
+ expect(match(state,replacement)).not.toBeNull();
+ expect(state.collection).toHaveLength(1);
+
+ const separate=await input(state,{...proven[0],id:'also-in-current-feed'});
+ await observeLogicalResults(state,[replacement[0],separate],undefined,{scope,family:'progression'});
+ expect(match(state,[...replacement,separate])).toBeNull();
+ expect(new Set(Object.values(state.aliases).map(alias=>alias.logicalKey)).size).toBe(5);
+});
 it('account scopes never share logical keys or opened state',async()=>{
  const s=newState();await inject(s,proven);const first=queue(s,scope)[0];markOpened(s,first.key,first.version,scope);
  await inject(s,proven,'b'.repeat(64));expect(queue(s,'b'.repeat(64))).toHaveLength(1);expect(queue(s,scope)).toHaveLength(0);expect(s.collection).toHaveLength(1);

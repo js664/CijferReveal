@@ -27,6 +27,7 @@ jobs:
       - run: npm run validate
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - run: npm run test:e2e:universal
       - name: Controleer en bouw Magister
         working-directory: extension/magister
         run: |

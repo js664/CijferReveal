@@ -3,6 +3,44 @@ import {OpeningAudio,ORIGINAL_TICK_OFFSET,ORIGINAL_TICK_DURATION,ORIGINAL_REVEAL
 import {createSpinPlan,ORIGINAL_SPIN_MS} from '../shared/opening/ReelEngine';
 
 afterEach(()=>vi.unstubAllGlobals());
+it('schedules Tuco followed by violin for O and grades below 5.5, with both cues cancelable',async()=>{
+ const starts:{name:string;when:number}[]=[],stop=vi.fn();
+ class Context {
+  currentTime=10;state='running';destination={};
+  async decodeAudioData(data:ArrayBuffer){
+   return {name:(data as ArrayBuffer&{name:string}).name,duration:1.03};
+  }
+  createBufferSource(){return {buffer:null as {name:string}|null,connect(){},disconnect(){},onended:null,
+   start(when:number){starts.push({name:this.buffer!.name,when});},stop};}
+  createGain(){return {gain:{value:0},connect(){},disconnect(){}};}
+ }
+ vi.stubGlobal('AudioContext',Context);
+ const fetcher=vi.fn(async(url:string)=>({ok:true,arrayBuffer:async()=>Object.assign(new ArrayBuffer(0),{name:url})}));
+ vi.stubGlobal('fetch',fetcher);
+ const audio=new OpeningAudio(name=>name),settings={sound:true,volume:.7,motion:'system' as const};
+ await audio.reveal(5.5,settings,'5,5');
+ await audio.reveal(null,settings,'ZG');
+ await audio.reveal(null,{...settings,sound:false},'O');
+ expect(starts).toEqual([]);
+ expect(fetcher).not.toHaveBeenCalled();
+ for(const [grade,value] of [[null,' o '],[5.49,'5,49'],[null,'0']] as const){
+  const start=starts.length;
+  await audio.reveal(grade,settings,value);
+  expect(starts.slice(start)).toEqual([
+   {name:'tuco-get-out.mp3',when:10},
+   {name:'meme-violin-sad-violin.mp3',when:11.03},
+  ]);
+  stop.mockClear();
+  audio.stop();
+  expect(stop).toHaveBeenCalledTimes(2);
+ }
+ expect(fetcher).toHaveBeenCalledTimes(2);
+ const pending=audio.reveal(4,settings,'4');
+ audio.stop();
+ await pending;
+ expect(starts).toHaveLength(6);
+});
+
 it('plays the complete original opening cue and pauses the audio clock with the visual clock',async()=>{
  const starts:{name:string;when:number;duration?:number;offset:number}[]=[],resume=vi.fn(async()=>{}),suspend=vi.fn(async()=>{}),stops=vi.fn();
  class Context {

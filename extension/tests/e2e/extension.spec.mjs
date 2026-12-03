@@ -1,11 +1,8 @@
 import {test,expect,chromium} from '@playwright/test';
 import {resolve} from 'node:path';
-import {mkdtemp,rm,mkdir,readFile} from 'node:fs/promises';
+import {mkdtemp,rm,mkdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {createHash} from 'node:crypto';
-const testManifest=JSON.parse(await readFile(resolve(process.env.PO_TEST_BUILD??'dist','manifest.json'),'utf8'));
-const nextReleaseTag='v'+(Number(testManifest.version.split('.')[0])+1)+'.0.0';
-const nextReleaseUrl='https://github.com/js664/CijferReveal/releases/tag/'+nextReleaseTag;
 const hash=(...parts)=>createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 const clickAXButton=async(cdp,name)=>{const {nodes}=await cdp.send('Accessibility.getFullAXTree');const node=nodes.find(n=>!n.ignored&&n.role?.value==='button'&&n.name?.value===name&&n.backendDOMNodeId);if(!node)throw new Error(`Accessible button not found: ${name}`);const resolved=await cdp.send('DOM.resolveNode',{backendNodeId:node.backendDOMNodeId});await cdp.send('Runtime.callFunctionOn',{objectId:resolved.object.objectId,functionDeclaration:'function(){this.click();}',returnByValue:true});};
 // Measure the landing at the phase change, while the exiting reel still exists.
@@ -18,30 +15,21 @@ const captureLanding=async page=>page.evaluate(()=>{
   observer.disconnect();
  });observer.observe(overlay,{attributes:true,attributeFilter:['class']});
 });
-const inventoryShadow=async cdp=>{const {result}=await cdp.send('Runtime.evaluate',{expression:"document.querySelector('.po-inventory-host')",returnByValue:false});if(!result.objectId)throw new Error('Inventory host was not found');const {node}=await cdp.send('DOM.describeNode',{objectId:result.objectId,depth:-1,pierce:true});const shadow=node.shadowRoots?.[0];if(!shadow?.backendNodeId)throw new Error(`Inventory shadow root was not found on ${node.nodeName}`);return (await cdp.send('DOM.resolveNode',{backendNodeId:shadow.backendNodeId})).object.objectId;};
-const inventoryEval=async(cdp,fn,arg)=>{const objectId=await inventoryShadow(cdp),result=await cdp.send('Runtime.callFunctionOn',{objectId,functionDeclaration:`function(arg){return (${fn.toString()})(this,arg)}`,arguments:arg===undefined?[]:[{value:arg}],returnByValue:true});if(result.exceptionDetails)throw new Error(result.exceptionDetails.exception?.description??result.exceptionDetails.text??'Inventory evaluation failed');return result.result.value;};
 const openingEval=async(cdp,fn)=>{const {result}=await cdp.send('Runtime.evaluate',{expression:"document.querySelector('.po-experience-host')",returnByValue:false});if(!result.objectId)throw new Error('Opening host was not found');const {node}=await cdp.send('DOM.describeNode',{objectId:result.objectId,depth:-1,pierce:true});const shadow=node.shadowRoots?.[0];if(!shadow?.backendNodeId)throw new Error('Opening shadow root was not found');const {object}=await cdp.send('DOM.resolveNode',{backendNodeId:shadow.backendNodeId});const read=await cdp.send('Runtime.callFunctionOn',{objectId:object.objectId,functionDeclaration:`function(){return (${fn.toString()})(this)}`,returnByValue:true});if(read.exceptionDetails)throw new Error(read.exceptionDetails.exception?.description??'Opening inspection failed');return read.result.value;};
-const readInventory=cdp=>inventoryEval(cdp,function(root){const page=root.querySelector('.po-inventory-page');if(!page)return null;return{title:page.querySelector('h1')?.textContent?.trim(),heading:page.querySelector('h2')?.textContent?.trim(),values:[...page.querySelectorAll('.po-grade-card-value')].map(n=>n.textContent.trim()),cardCount:page.querySelectorAll('.po-inventory-card').length,text:page.innerText};});
-const inventoryPoint=(cdp,selector)=>inventoryEval(cdp,function(root,selector){const element=root.querySelector(selector);if(!element)throw new Error(`Missing inventory control: ${selector}`);const r=element.getBoundingClientRect();return{x:r.left+r.width/2,y:r.top+r.height/2};},selector);
-const clickInventory=async(page,cdp,selector)=>{const point=await inventoryPoint(cdp,selector);await page.mouse.click(point.x,point.y);};
-const chooseInventory=async(page,cdp,selector,value)=>{const label=selector.match(/aria-label="([^"]+)"/)?.[1];if(!label)throw new Error(`Expected accessible inventory dropdown: ${selector}`);const point=await inventoryPoint(cdp,selector);await page.mouse.click(point.x,point.y);await expect.poll(()=>inventoryEval(cdp,root=>root.querySelector('[role="listbox"]')?.getAttribute('aria-label')??null)).toBe(label);const option=await inventoryPoint(cdp,`[role="option"][data-value="${value}"]`);await page.mouse.click(option.x,option.y);await expect.poll(()=>inventoryEval(cdp,root=>root.querySelector('[role="listbox"]')?.getAttribute('aria-label')??null)).toBeNull();};
-const chooseInventoryKeyboard=async(page,cdp,selector,value)=>{const label=selector.match(/aria-label="([^"]+)"/)?.[1];if(!label)throw new Error(`Expected accessible inventory dropdown: ${selector}`);const point=await inventoryPoint(cdp,selector);await page.mouse.click(point.x,point.y);await page.keyboard.press('ArrowDown');await expect.poll(()=>inventoryEval(cdp,root=>root.activeElement?.getAttribute('role')??null)).toBe('option');const choice=await inventoryEval(cdp,function(root,value){const options=[...root.querySelectorAll('[role="option"]')];return{from:options.findIndex(option=>option.getAttribute('aria-selected')==='true'),to:options.findIndex(option=>option.getAttribute('data-value')===value)};},value);if(choice.from<0||choice.to<0)throw new Error(`Missing keyboard option ${value} in ${selector}`);for(let i=choice.from;i<choice.to;i++)await page.keyboard.press('ArrowDown');for(let i=choice.to;i<choice.from;i++)await page.keyboard.press('ArrowUp');await page.keyboard.press('Enter');await expect.poll(()=>inventoryEval(cdp,root=>root.querySelector('[role="listbox"]')?.getAttribute('aria-label')??null)).toBeNull();};
 const salt='0'.repeat(64),scope=hash(salt,'account','fixture-student');
 const raw={ $type:'resultaten.RGeldendVoortgangsdossierResultaat',links:[{rel:'self',id:'fixture-result-a',type:'resultaten.RGeldendVoortgangsdossierResultaat'}],formattedResultaat:'8,3',isCijfer:true,isLabel:false,additionalObjects:{vaknaam:'Wiskunde A',vakuuid:'fixture-subject',resultaatkolom:{type:'fixture-individual'}},omschrijving:'Hoofdstuk 3',datumInvoerEerstePoging:'2026-10-04T10:00:00+02:00',weging:2,periode:1,toetscode:'H3'};
 const key=hash(salt,scope,'progression','fixture-result-a'),version=hash(salt,'version','8,3','2','Hoofdstuk 3',raw.datumInvoerEerstePoging,'1','H3','fixture-individual',raw.$type,'Wiskunde A','fixture-subject','true','false','false');
 const display={key,version,subject:'Wiskunde A',description:'Hoofdstuk 3',date:raw.datumInvoerEerstePoging,weight:'2',value:'8,3',grade:8.3};
-const observedRecord={id:'fixture-result-a',selfType:'resultaten.RGeldendVoortgangsdossierResultaat',family:'progression',value:'8,3',isCijfer:true,isLabel:false,aggregate:false,subject:'Wiskunde A',subjectId:'fixture-subject',description:'Hoofdstuk 3',date:'2026-10-04T10:00:00+02:00',weight:'2',period:'1',testCode:'H3',columnType:'fixture-individual'};
-const opened=(id,value,grade,subject,description,openedAt)=>({key:id.repeat(64),version:id.toLowerCase().repeat(64),scope,subject,description,date:'2026-09-29T10:00:00+02:00',weight:grade===8.3?'2':'1',value,grade,openedAt});
 const card=`<sl-laatste-resultaat-item role="button"><sl-resultaat-item><div class="root" role="text" aria-label="Wiskunde A cijfer 8,3"><div class="details"><div class="titel">Wiskunde A</div><div class="subtitel">4 okt · Hoofdstuk 3</div></div><div class="wegingcijfer"><span class="weging">2x</span><div class="cijfer"><span>8,3</span></div></div></div></sl-resultaat-item></sl-laatste-resultaat-item>`;
 const html=`<!doctype html><html lang="nl"><meta charset="UTF-8"><style>body{margin:0;background:#f4f7fa;font:16px system-ui;color:#21314b}sl-tab-bar{display:flex;gap:24px;padding:0 24px;background:white}sl-tab{display:flex;align-items:center;min-height:56px;padding:0 12px;color:#435267;cursor:pointer}sl-tab[aria-selected="true"]{color:#1d2b3b;border-top:2px solid #3275c6;border-bottom:2px solid #3275c6}sl-cijfers{display:block;margin:40px auto;max-width:900px}sl-laatste-resultaat-item{display:block}.root{display:flex;align-items:center;justify-content:space-between;background:white;padding:24px;border-radius:12px}.po-safe-native{margin:16px 0}.titel{font-weight:600}.subtitel{color:#647188;margin-top:6px}</style><sl-tab-bar role="tablist"><sl-tab role="tab" data-path="/rooster">Rooster</sl-tab><sl-tab role="tab" data-path="/studiewijzer">Studiewijzer</sl-tab><sl-tab role="tab" data-path="/cijfers" aria-selected="true" tabindex="0">Cijfers</sl-tab><sl-tab role="tab" data-path="/berichten">Berichten</sl-tab></sl-tab-bar><sl-root></sl-root><script>window.fixtureCard=${JSON.stringify(card)};window.mount=async()=>{document.querySelector('sl-root').innerHTML='<sl-home><sl-cijfers><h1>Cijfers</h1><sl-laatsteresultaten></sl-laatsteresultaten></sl-cijfers></sl-home>';await fetch('/rest/v1/geldendvoortgangsdossierresultaten/leerling/fixture-student');document.querySelector('sl-laatsteresultaten').innerHTML=window.fixtureCard;window.initialVisibility=getComputedStyle(document.querySelector('sl-laatste-resultaat-item')).display;};document.querySelectorAll('sl-tab-bar sl-tab').forEach(tab=>tab.onclick=e=>{const path=tab.getAttribute('data-path');history.pushState({},'',path);document.querySelectorAll('sl-tab-bar sl-tab').forEach(item=>{item.setAttribute('aria-selected',String(item===tab));if(item!==tab)item.removeAttribute('tabindex');else item.tabIndex=0;});if(path==='/cijfers')window.mount();else document.querySelector('sl-root').innerHTML='<sl-home><p>Rooster</p></sl-home>';});window.addEventListener('popstate',()=>location.pathname==='/cijfers'?window.mount():document.querySelector('sl-root').replaceChildren());setTimeout(window.mount,180);</script></html>`;
-const fixtureHtml=html.replace('</style>',`:root{--bg-base:#1b1f22;--bg-elevated-weak:#252b2f;--border-weak:#3b444b;--text-base:#e2e6e9;--text-muted:#aeb8c0;color-scheme:dark}body{background:var(--bg-base);color:var(--text-base);font-family:"Open Sans",sans-serif}.fixture-header{display:flex;align-items:center;height:64px;padding:0 24px;background:#20262a;font-size:20px;font-weight:600}sl-tab-bar{gap:12px;background:var(--bg-elevated-weak);overflow-x:auto}sl-tab{color:var(--text-muted);flex-shrink:0}sl-tab[aria-selected="true"]{color:var(--text-base);border-color:#80b5ed}sl-cijfers{max-width:1180px;margin:24px auto}.root{background:var(--bg-elevated-weak)}.subtitel{color:var(--text-muted)}@media(max-width:600px){sl-tab-bar{gap:0;padding:0 8px}sl-tab{padding:0 8px}} </style>`).replace('<sl-tab-bar role="tablist">','<header class="fixture-header">SOMtoday</header><sl-tab-bar role="tablist">');
+const fixtureHtml=html.replace('</style>',`:root{--bg-base:#1b1f22;--bg-elevated-weak:#252b2f;--border-weak:#3b444b;--text-base:#e2e6e9;--text-muted:#aeb8c0;--action-neutral-normal:#c9d2da;color-scheme:dark}body{background:var(--bg-base);color:var(--text-base);font-family:"Open Sans",sans-serif}sl-header{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;height:64px;padding:0 16px;background:#20262a;font-size:20px;font-weight:600}sl-header .actions{display:flex;justify-content:flex-end;align-items:center}sl-header .actions button{min-width:44px;min-height:44px}sl-tab-bar{gap:12px;background:var(--bg-elevated-weak);overflow-x:auto}sl-tab{color:var(--text-muted);flex-shrink:0}sl-tab[aria-selected="true"]{color:var(--text-base);border-color:#80b5ed}sl-cijfers{max-width:1180px;margin:24px auto}.root{background:var(--bg-elevated-weak)}.subtitel{color:var(--text-muted)}@media(max-width:600px){sl-tab-bar{gap:0;padding:0 8px}sl-tab{padding:0 8px}} </style>`).replace('<sl-tab-bar role="tablist">','<sl-header><div>SOMtoday</div><div class="title">Cijfers</div><div class="actions"><button type="button" aria-label="Instellingen">⚙</button></div></sl-header><sl-tab-bar role="tablist">');
 async function launch(seed=false,build=process.env.PO_TEST_BUILD??'dist',stars=false,variant=null,updateRelease=null,initialPath='/cijfers'){
  const dir=await mkdtemp(resolve(tmpdir(),'po-extension-'));
- const context=await chromium.launchPersistentContext(dir,{channel:'chromium',headless:true,timezoneId:variant?.timezone,args:[`--disable-extensions-except=${resolve(build)}`,`--load-extension=${resolve(build)}`]});
+ const context=await chromium.launchPersistentContext(dir,{channel:'chromium',headless:true,timezoneId:variant?.timezone,args:[`--disable-extensions-except=${resolve(build)}`,`--load-extension=${resolve(build)}`,'--enable-unsafe-swiftshader']});
  let worker=context.serviceWorkers()[0];if(!worker)worker=await context.waitForEvent('serviceworker');
  const id=worker.url().split('/')[2];
  if(seed)await worker.evaluate(async data=>{await chrome.storage.local.set({poState:data});},{schema:2,salt,records:{[key]:{key,scope,version,state:'pending',numeric:true,firstSeen:1,display}},coverage:{[scope]:{overview:true,subject:true,armed:true}},collection:[],settings:{sound:false,volume:.7,motion:'system'}});
- await context.route('https://leerling.somtoday.nl/**',route=>{const url=route.request().url();return route.fulfill({status:200,contentType:url.includes('/rest/')?'application/json':'text/html',body:url.includes('/rest/')?JSON.stringify({items:[raw]}):fixtureHtml});});
+ await context.route('https://leerling.somtoday.nl/**',route=>{const url=route.request().url();return route.fulfill({status:200,contentType:url.includes('/rest/')?'application/json':'text/html',headers:{'content-security-policy':"frame-src 'self' https://*.tii-sandbox.com https://*.turnitin.com https://*.somtoday.nl"},body:url.includes('/rest/')?JSON.stringify({items:[raw]}):fixtureHtml});});
  let updateRequests=0;
  if(updateRelease)await context.route('https://api.github.com/repos/js664/CijferReveal/releases/latest',route=>{updateRequests++;return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(updateRelease)});});
  if(stars){
@@ -56,11 +44,194 @@ async function launch(seed=false,build=process.env.PO_TEST_BUILD??'dist',stars=f
   if(variant.subject)body=body.replaceAll('sl-laatsteresultaten','sl-vakresultaten');
   if(variant.endpoint)body=body.replace(`/rest/v1/geldendvoortgangsdossierresultaten/leerling/${variant.student}`,variant.endpoint);
   if(variant.exam)body=body.replaceAll('geldendvoortgangsdossierresultaten','geldendexamendossierresultaten');
-  await context.route('https://leerling.somtoday.nl/**',route=>route.fulfill({status:200,contentType:route.request().url().includes('/rest/')?'application/json':'text/html',body:route.request().url().includes('/rest/')?JSON.stringify(variant.overview?{vakResultaten:[{perioden:[{resultaten:[variant.raw]}]}]}:{items:[variant.raw]}):body}));
+  await context.route('https://leerling.somtoday.nl/**',route=>route.fulfill({status:200,contentType:route.request().url().includes('/rest/')?'application/json':'text/html',body:route.request().url().includes('/rest/')?JSON.stringify(variant.overview?{vakResultaten:[{perioden:[{resultaten:[variant.raw]}]}]}:{items:[variant.raw,...(variant.extraRaw??[])]}):body}));
  }
  const page=await context.newPage();await page.goto(`https://leerling.somtoday.nl${initialPath}`);
  return {page,context,worker,id,updateRequests:()=>updateRequests,dispose:async()=>{await context.close();await rm(dir,{recursive:true,force:true});}};
 }
+for(const ambiguous of [false,true])test(`Somtoday Mod count-up stays safe after a stalled tick (${ambiguous?'ambiguous':'unique'} metadata)`,async()=>{
+ const final={...raw,links:[{...raw.links[0],id:'fixture-mod-real'}]};
+ // The stalled value is exact for another API result with identical metadata.
+ const decoy={...raw,formattedResultaat:'6,0',links:[{...raw.links[0],id:'fixture-mod-decoy'}]};
+ const modCard=card.replace('class="cijfer"><span>8,3','class="cijfer mod-animation-finished"><span>6,0');
+ const build=process.env.PO_TEST_BUILD??'dist';
+ const f=await launch(false,build,false,{student:'fixture-mod-student',card:modCard,raw:final,extraRaw:ambiguous?[decoy]:[]});
+ try{
+  const {page,worker}=f;
+  await expect(page.getByText('Even wachten op de cijferanimatie.')).toBeVisible();
+  const host=page.locator('.po-safe-native');
+  await expect(host).toHaveAttribute('data-po-link-problem','mod-animation');
+  await expect(host.getByRole('button',{name:'Open cijfer',exact:true})).toHaveCount(0);
+  // Simulate timer throttling: the temporary 6,0 persists past the estimated
+  // finish, offering an exact match to the wrong record if grade breaks ties.
+  await expect(host).toHaveAttribute('data-po-link-problem','metadata',{timeout:8500});
+  await expect(host.getByRole('button',{name:'Open cijfer',exact:true})).toHaveCount(0);
+  await expect(host).not.toHaveAttribute('data-po-key',/.+/);
+  await page.evaluate(()=>{
+   const value=document.querySelector('.cijfer span'),grade=value.parentElement;
+   grade.classList.add('ruimvoldoende');value.innerHTML='8,3';
+  });
+  if(ambiguous){
+   // A good exact grade does not identify a card while another logical result
+   // shares all non-value metadata and the Mod marker is still present.
+   await expect(host.locator('.cijfer span')).toHaveText('?');
+   await expect(host).toHaveAttribute('data-po-link-problem','metadata');
+   await expect(host).not.toHaveAttribute('data-po-key',/.+/);
+  }else{
+   await expect(host).toHaveAttribute('data-po-link-problem','matched');
+   const state=await worker.evaluate(async()=> (await chrome.storage.local.get('poState')).poState);
+   const scope=hash(state.salt,'account','fixture-mod-student');
+   await expect(host).toHaveAttribute('data-po-key',hash(state.salt,scope,'progression','fixture-mod-real'));
+  }
+ }finally{await f.dispose();}
+});
+test('Opstelling opens inside SOMtoday and keeps the native top tabs visible',async()=>{
+ const testInfo=test.info();
+ const f=await launch(false,process.env.PO_TEST_BUILD??'dist',false,null,null,'/cijfers/vakgemiddelden');
+ try{
+  const {page,context}=f;
+  const link=page.getByRole('button',{name:'Opstelling',exact:true});
+  await page.addStyleTag({content:`
+   sl-header > sl-tab-bar {align-self: stretch; padding: 0; gap: 0; background: transparent}
+   sl-header > sl-tab-bar > sl-tab-item {display: flex; align-items: center; padding-inline: 16px; font-size: .875rem}
+   @media (min-width: 1024px) { sl-header > .title {display:none} }
+   @media (max-width: 1023px) { sl-header > sl-tab-bar {display:none} }
+  `});
+  await page.evaluate(()=>{
+   const bar=document.querySelector('sl-tab-bar');
+   for(const tab of bar.children){
+    const item=document.createElement('sl-tab-item');
+    for(const {name,value} of tab.attributes)item.setAttribute(name,value);
+    item.textContent=tab.textContent;
+    tab.replaceWith(item);
+   }
+   document.querySelector('sl-header > .title').before(bar);
+  });
+  const topTabs=page.locator('sl-header > sl-tab-bar');
+  await expect(topTabs.getByRole('tab',{name:'Rooster'})).toBeVisible();
+  await expect(topTabs.getByRole('tab',{name:'Studiewijzer'})).toBeVisible();
+  await expect(topTabs.getByRole('button',{name:'Opstelling',exact:true})).toBeVisible();
+  await expect(topTabs.locator('[data-path="/cijfers"] + .po-lineup-link')).toHaveText('Opstelling');
+  await expect(page.locator('sl-header > .actions .po-lineup-link')).toHaveCount(0);
+  await expect(link.locator('svg')).toBeVisible();
+  await expect(link.getByText('Opstelling')).toBeVisible();
+  await expect(page.getByText('Inventaris',{exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Instellingen'})).toBeVisible();
+  await link.focus();
+  await page.screenshot({path:testInfo.outputPath('opstelling-desktop.png'),clip:{x:0,y:0,width:page.viewportSize().width,height:64}});
+  const tabsBefore=context.pages().length;
+  await page.keyboard.press('Enter');
+  const frame=page.locator('#po-lineup-panel iframe');
+  const studio=frame.contentFrame();
+  await expect(frame).toHaveAttribute('src',`chrome-extension://${f.id}/team-creator/index.html`);
+  await expect(page).toHaveURL('https://leerling.somtoday.nl/cijfers/vakgemiddelden');
+  await expect(studio.getByRole('heading',{name:'Mijn opstelling'})).toBeVisible();
+  await expect(studio.locator('html')).toHaveAttribute('lang','nl');
+  await expect(studio.getByRole('button',{name:'Speler toevoegen'})).toHaveClass(/beui-btn-primary/);
+  await expect(studio.locator('#chemistry-score .beui-ticker')).toBeVisible();
+  await expect(studio.locator('#pitch')).toHaveCSS('background-image',/futgg\/field-2025\.webp/);
+  expect(context.pages()).toHaveLength(tabsBefore);
+  await expect(topTabs.getByRole('tab',{name:'Rooster'})).toBeInViewport();
+  await expect(link).toHaveAttribute('aria-expanded','true');
+  await expect(studio.locator('#starters .slot')).toHaveCount(11);
+  const striker=studio.getByRole('button',{name:'Spits toevoegen'});
+  const picker=studio.getByRole('dialog',{name:'Speler kiezen'});
+  await striker.click();
+  await expect(picker).toBeVisible();
+  await expect(striker).toHaveAttribute('aria-expanded','true');
+  await expect(picker.locator('#player-position')).toHaveValue('ST');
+  expect(await picker.evaluate(element=>element.matches(':modal'))).toBe(false);
+  await expect(studio.locator('#pitch')).toBeVisible();
+  await picker.getByRole('button',{name:'Sluiten'}).click();
+  const openMenu=()=>studio.locator('#studio-menu > summary').click();
+  await openMenu();
+  await studio.getByRole('button',{name:'Voorbeeldopstelling laden'}).click();
+  await expect(studio.locator('#filled')).toHaveText('11 van 11 basisspelers');
+  await studio.getByLabel('Teamnaam').fill('Mijn basiself');
+  await studio.getByRole('button',{name:'Opslaan',exact:true}).click();
+  await link.click();
+  await expect(frame).toHaveCount(0);
+  await link.click();
+  await expect(studio.getByLabel('Teamnaam')).toHaveValue('Mijn basiself');
+  await studio.getByRole('button',{name:'Opgeslagen',exact:true}).click();
+  await expect(studio.getByRole('button',{name:/Mijn basiself/})).toBeVisible();
+  await studio.getByRole('dialog').getByRole('button',{name:'Sluiten'}).click();
+  await openMenu();
+  const [json]=await Promise.all([page.waitForEvent('download'),studio.getByRole('button',{name:'JSON downloaden'}).click()]);
+  expect(json.suggestedFilename()).toBe('Mijn basiself.json');
+  await openMenu();
+  const [image]=await Promise.all([page.waitForEvent('download'),studio.getByRole('button',{name:'Afbeelding downloaden'}).click()]);
+  expect(image.suggestedFilename()).toBe('Mijn basiself.png');
+  const studioHeading=studio.getByRole('heading',{name:'Mijn basiself'});
+  await studioHeading.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:async text=>{window.fixtureSquadLink=text;}}}));
+  await openMenu();
+  await studio.getByRole('button',{name:'Deellink kopiëren'}).click();
+  await expect(studio.getByRole('status')).toHaveText('Deellink gekopieerd.');
+  const shared=new URL(await studioHeading.evaluate(()=>window.fixtureSquadLink));
+  expect(shared.origin+shared.pathname).toBe('https://js664.github.io/CijferReveal/team-creator/');
+  const encoded=new URLSearchParams(shared.hash.slice(1)).get('squad');
+  expect(JSON.parse(Buffer.from(encoded,'base64').toString('utf8')).name).toBe('Mijn basiself');
+  // Closing the studio removes its iframe during Escape; dispatch at page level.
+  await studio.getByRole('button',{name:'Opslaan',exact:true}).focus();
+  await page.keyboard.press('Escape');
+  await expect(frame).toHaveCount(0);
+  await expect(link).toBeFocused();
+
+  await page.setViewportSize({width:320,height:680});
+  await page.evaluate(()=>{const header=document.querySelector('sl-header');const replacement=header.cloneNode(true);replacement.querySelector('.po-lineup-link').remove();header.replaceWith(replacement);});
+  await expect(link).toHaveCount(1);
+  await expect(page.locator('sl-header > .actions').getByRole('button',{name:'Opstelling',exact:true})).toBeVisible();
+  await expect(link.locator('svg')).toBeVisible();
+  await expect(link.getByText('Opstelling')).toBeHidden();
+  const box=await link.boundingBox();
+  expect(box.width).toBeGreaterThanOrEqual(44);
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.x+box.width).toBeLessThanOrEqual(320);
+  await expect(page.getByRole('button',{name:'Instellingen'})).toBeInViewport();
+  await page.screenshot({path:testInfo.outputPath('opstelling-mobile.png'),clip:{x:0,y:0,width:320,height:64}});
+  await link.click();
+  await expect(studioHeading).toBeVisible();
+  expect(await studioHeading.evaluate(()=>document.documentElement.scrollWidth)).toBe(320);
+  await studio.getByRole('button',{name:'Speler toevoegen'}).click();
+  await expect(picker).toBeVisible();
+  expect(await picker.evaluate(element=>element.matches(':modal'))).toBe(true);
+  await picker.getByRole('button',{name:'Sluiten'}).click();
+  await page.setViewportSize({width:1280,height:720});
+  await topTabs.getByRole('tab',{name:'Rooster'}).click();
+  await expect(frame).toHaveCount(0);
+ }finally{await f.dispose();}
+});
+test('one installed extension opens both providers concurrently, keeps opened results separate and resets both',async()=>{
+ const f=await launch();
+ try{
+  const payload={items:[{kolomId:42,waarde:'7,2',omschrijving:'Magister toets',ingevoerdOp:'2026-10-06T10:00:00+02:00',vak:{omschrijving:'Engels'},weegfactor:1}]};
+  await f.worker.evaluate(payload=>{globalThis.fetch=async()=>new Response(JSON.stringify(payload),{status:200});},payload);
+  const magHtml=`<!doctype html><html><div class="view ng-scope"><div id="cijfers-container">Native 7,2</div></div><script>setTimeout(()=>fetch('/api/personen/17/cijfers/laatste',{headers:{Authorization:'synthetic-'+'coexist'}}),300)</script></html>`;
+  await f.context.route('https://school.magister.net/**',route=>route.fulfill({status:200,contentType:route.request().url().includes('/api/')?'application/json':'text/html',body:route.request().url().includes('/api/')?JSON.stringify(payload):magHtml}));
+  const mag=await f.context.newPage();await mag.emulateMedia({reducedMotion:'reduce'});await f.page.emulateMedia({reducedMotion:'reduce'});
+  await mag.goto('https://school.magister.net/#/cijfers');
+  const somCDP=await f.context.newCDPSession(f.page),magCDP=await f.context.newCDPSession(mag);
+  const text=async cdp=>(await cdp.send('Accessibility.getFullAXTree')).nodes.filter(n=>!n.ignored).map(n=>n.name?.value??'').join('\n');
+  await expect(f.page.getByRole('button',{name:'Open cijfer'})).toBeVisible();await expect.poll(()=>text(magCDP)).toContain('Open cijfer');
+  await expect(f.page.locator('#po-magister-panel')).toHaveCount(0);await expect(mag.locator('.po-safe-native')).toHaveCount(0);
+  await f.page.getByRole('button',{name:'Open cijfer'}).click();await clickAXButton(magCDP,'Open cijfer');
+  await Promise.all([f.page.keyboard.press('Enter'),mag.keyboard.press('Enter')]);
+  await expect.poll(()=>text(somCDP)).toContain('Cijfer 8,3');await expect.poll(()=>text(magCDP)).toContain('Cijfer 7,2');
+  const state=()=>f.worker.evaluate(async()=> (await chrome.storage.local.get('poState')).poState);
+  await expect.poll(async()=> (await state()).collection.map(e=>e.value).sort()).toEqual(['7,2','8,3']);
+  expect(new Set((await state()).collection.map(e=>e.scope)).size).toBe(2);
+  await Promise.all([f.page.keyboard.press('Escape'),mag.keyboard.press('Escape')]);
+  await Promise.all([f.page.reload(),mag.reload()]);
+  await expect.poll(()=>text(magCDP)).toContain('Opnieuw openen');await expect(f.page.locator('sl-resultaat-item .cijfer')).toHaveText('8,3');
+  await expect(f.page.getByRole('tab',{name:'Inventaris'})).toHaveCount(0);
+  expect((await text(magCDP)).includes('Inventory')).toBe(false);
+  const popup=await f.context.newPage();await popup.goto(`chrome-extension://${f.id}/popup.html`);await popup.getByRole('button',{name:'Reset extensie'}).click();
+  await expect.poll(async()=> (await state()).collection.length).toBe(0);
+  await expect.poll(()=>text(magCDP)).toContain('Open cijfer');
+  await expect(f.page.getByRole('button',{name:'Open cijfer'})).toBeVisible();
+ }finally{await f.dispose();}
+});
+
 test('fresh install masks a numeric grade but offers its matching pack; SPA/remount/mobile/portals',async()=>{
  const f=await launch();try{await expect(f.page.locator('.po-safe-native')).toBeVisible();expect(await f.page.evaluate(()=>window.initialVisibility)).not.toBe('none');await expect(f.page.locator('sl-resultaat-item .root')).toBeVisible();await expect(f.page.locator('sl-resultaat-item .cijfer')).toHaveCSS('visibility','visible');await expect(f.page.locator('sl-resultaat-item .cijfer')).toHaveText('?');await expect(f.page.getByRole('button',{name:'Open cijfer'})).toBeVisible();
  await f.page.getByRole('tab',{name:'Rooster',exact:true}).click();await f.page.getByRole('tab',{name:'Cijfers',exact:true}).click();await expect(f.page.locator('sl-laatste-resultaat-item')).toBeVisible();await expect(f.page.locator('.po-safe-native')).toBeVisible();
@@ -70,20 +241,14 @@ test('fresh install masks a numeric grade but offers its matching pack; SPA/remo
  const cdp=await f.context.newCDPSession(f.page);const ax=await cdp.send('Accessibility.getFullAXTree');expect(ax.nodes.filter(n=>!n.ignored&&n.name?.value?.includes('8,3'))).toHaveLength(0);
  }finally{await f.dispose();}
 });
-test('latest stable GitHub API release shows a Dutch update notice with the API release link',async()=>{
- const f=await launch(false,process.env.PO_TEST_BUILD??'dist',false,null,{tag_name:nextReleaseTag,html_url:nextReleaseUrl,draft:false,prerelease:false});
- try{await expect(f.page.getByRole('status',{name:'Extensie-update beschikbaar'})).toBeVisible({timeout:10000});await expect(f.page.getByText('Update beschikbaar')).toBeVisible();await expect(f.page.getByRole('link',{name:'Update bekijken'})).toHaveAttribute('href',nextReleaseUrl);await f.page.getByRole('button',{name:'Melding sluiten'}).click();await expect(f.page.getByRole('status',{name:'Extensie-update beschikbaar'})).toHaveCount(0);}finally{await f.dispose();}
-});
-test('home prefetch shows the branded update notice on entering Cijfers without a reload',async()=>{
- const f=await launch(false,process.env.PO_TEST_BUILD??'dist',false,null,{tag_name:nextReleaseTag,html_url:nextReleaseUrl,draft:false,prerelease:false},'/');
+test('store build never checks GitHub on load, SPA navigation or reload',async()=>{
+ const f=await launch(false,process.env.PO_TEST_BUILD??'dist',false,null,{},'/');
  try{
-  await expect.poll(f.updateRequests).toBe(1);await expect(f.page.locator('.po-update-notice')).toHaveCount(0);
-  await f.page.getByRole('tab',{name:'Cijfers',exact:true}).click();
-  await expect(f.page.locator('.po-update-notice')).toBeVisible();await expect(f.page.getByText('CijferReveal-extensie',{exact:true})).toBeVisible();
-  expect(f.updateRequests()).toBe(1);
-  await f.page.getByRole('tab',{name:'Rooster',exact:true}).click();await expect(f.page.locator('.po-update-notice')).toHaveCount(0);
-  await f.page.getByRole('tab',{name:'Cijfers',exact:true}).click();await expect(f.page.locator('.po-update-notice')).toBeVisible();
-  await f.page.reload();await expect(f.page.locator('.po-update-notice')).toBeVisible();expect(f.updateRequests()).toBe(1);
+  await f.page.getByRole('tab',{name:'Cijfers',exact:true}).click();await expect(f.page.getByRole('button',{name:'Open cijfer'})).toBeVisible();
+  await f.page.getByRole('tab',{name:'Rooster',exact:true}).click();await f.page.getByRole('tab',{name:'Cijfers',exact:true}).click();await f.page.reload();
+  await expect(f.page.getByRole('button',{name:'Open cijfer'})).toBeVisible();await expect(f.page.locator('.po-update-notice')).toHaveCount(0);
+  expect(f.updateRequests()).toBe(0);
+  expect(await f.worker.evaluate(async()=>Object.keys(await chrome.storage.local.get(null)))).not.toContain('poUniversalUpdateCache');
  }finally{await f.dispose();}
 });
 test('additional trajectory labels and unknown badges allow one correct opening and survive reload without duplicates',async()=>{
@@ -124,7 +289,7 @@ test('production alternative-norming fields open their own grade and persist sep
 test('retry reloads SOMtoday so a transient grade-card mismatch can be observed again',async()=>{
  const f=await launch();try{await expect(f.page.getByRole('button',{name:'Open cijfer'})).toBeVisible();await f.page.evaluate(()=>{document.querySelector('sl-laatste-resultaat-item .subtitel').textContent='4 okt · Nog niet geladen';});await expect(f.page.getByText('Cijfer nog niet gekoppeld')).toBeVisible();const navigation=f.page.waitForNavigation();await f.page.getByRole('button',{name:'Pagina opnieuw laden'}).click();await navigation;await expect(f.page.getByRole('button',{name:'Open cijfer'})).toBeVisible();}finally{await f.dispose();}
 });
-test('Escape refunds an unfinished first opening and opened cards replay without duplicate inventory',async()=>{
+test('Escape refunds an unfinished first opening and opened cards replay without duplicate openings',async()=>{
  const f=await launch();try{
   await f.page.emulateMedia({reducedMotion:'reduce'});const cdp=await f.context.newCDPSession(f.page),readAX=async()=> (await cdp.send('Accessibility.getFullAXTree')).nodes.filter(n=>!n.ignored).map(n=>n.name?.value??'').join('\n'),readState=async()=>f.worker.evaluate(async()=> (await chrome.storage.local.get('poState')).poState),recordState=async()=>Object.values((await readState()).records).find(r=>r.display?.description==='Hoofdstuk 3')?.state;await f.page.locator('.po-safe-native').hover();await f.page.getByRole('button',{name:'Open cijfer'}).click();await clickAXButton(cdp,'Open Cijfer');await expect.poll(async()=> await recordState()).toBe('opened');await f.page.waitForTimeout(120);await f.page.keyboard.press('Escape');await expect.poll(async()=> await recordState()).toBe('pending');await expect(f.page.getByRole('button',{name:'Open cijfer'})).toBeVisible();
   let saved=await readState();expect(saved.collection).toHaveLength(0);
@@ -137,15 +302,21 @@ test('returning from vakgemiddelden keeps grade matches and subject pages free o
   await expect(f.page.getByRole('button',{name:'Open cijfer'})).toBeVisible();
   const subjectCard=card.replace('sl-laatste-resultaat-item','sl-vakresultaat-item').replace('<div class="titel">Wiskunde A</div>','<div class="titel">Hoofdstuk 3</div>').replace('4 okt · Hoofdstuk 3','4 okt');
   await f.page.evaluate(()=>{history.pushState({},'','/cijfers/vakgemiddelden');document.querySelector('sl-root').innerHTML='<sl-home><sl-cijfers><h1>Vakgemiddelden</h1><sl-vakgemiddelde-item-cijfer><span>7,2</span></sl-vakgemiddelde-item-cijfer></sl-cijfers></sl-home>';});
-  await expect(f.page.locator('html')).toHaveAttribute('data-po-route-excluded','true');await expect(f.page.locator('.po-safe-native,.po-inventory-tab')).toHaveCount(0);
+  await expect(f.page.locator('html')).toHaveAttribute('data-po-route-excluded','true');await expect(f.page.locator('.po-safe-native')).toHaveCount(0);
   await f.page.evaluate(subjectCard=>{history.pushState({},'','/cijfers/vakresultaten?vak=2f4ccfd9-77c8-41a7-82a1-77609d665ceb&lichting=c5216b78-feed-47aa-82bb-244b45932f9c&plaatsing=68ab2cd8-470b-4df9-ac4e-2e05fed147a7&vaknaam=bedrijfseconomie');document.querySelector('sl-root').innerHTML=`<sl-home><sl-cijfers><sl-vakresultaten><div class="periodeheader"><div class="gemiddeldes-container"><div class="gemiddelde-wrapper"><div class="cijfer">*</div></div><div class="gemiddelde-wrapper"><div class="cijfer">*</div></div></div></div><sl-voortgangsresultaten>${subjectCard}</sl-voortgangsresultaten></sl-vakresultaten></sl-cijfers></sl-home>`;},subjectCard);
-  await expect(f.page.locator('html')).toHaveAttribute('data-po-route-excluded','true');await expect(f.page.locator('.po-safe-native,.po-experience-host,.po-inventory-tab,.po-derived-placeholder,.po-overview-status')).toHaveCount(0);await expect(f.page.getByRole('button',{name:'Open cijfer'})).toHaveCount(0);await expect(f.page.getByRole('button',{name:'Cijfer opnieuw openen'})).toHaveCount(0);await expect(f.page.locator('sl-vakresultaat-item .cijfer')).toHaveText('8,3');await expect(f.page.locator('sl-vakresultaten .po-derived-placeholder')).toHaveCount(0);await expect(f.page.getByText('Cijfer nog niet gekoppeld')).toHaveCount(0);
+  await expect(f.page.locator('html')).toHaveAttribute('data-po-route-excluded','true');await expect(f.page.locator('.po-safe-native,.po-experience-host,.po-derived-placeholder,.po-overview-status')).toHaveCount(0);await expect(f.page.getByRole('button',{name:'Open cijfer'})).toHaveCount(0);await expect(f.page.getByRole('button',{name:'Cijfer opnieuw openen'})).toHaveCount(0);await expect(f.page.locator('sl-vakresultaat-item .cijfer')).toHaveText('8,3');await expect(f.page.locator('sl-vakresultaten .po-derived-placeholder')).toHaveCount(0);await expect(f.page.getByText('Cijfer nog niet gekoppeld')).toHaveCount(0);
   await f.page.evaluate(()=>{history.pushState({},'','/cijfers');document.querySelector('sl-root').innerHTML=`<sl-home><sl-cijfers><h1>Cijfers</h1><sl-laatsteresultaten>${window.fixtureCard}</sl-laatsteresultaten></sl-cijfers></sl-home>`;});
   await expect(f.page.locator('.po-safe-native')).toHaveAttribute('data-po-link-problem','matched');await expect(f.page.getByRole('button',{name:'Open cijfer'})).toBeVisible();await expect(f.page.getByText('Cijfer nog niet gekoppeld')).toHaveCount(0);
  }finally{await f.dispose();}
 });
-test('seeded validated fixture opens only after stop, persists, and reloads without another pack',async()=>{
- const f=await launch(true);try{await expect(f.page.getByRole('button',{name:'Open cijfer'})).toBeVisible();await f.page.locator('.po-safe-native').hover();await f.page.getByRole('button',{name:'Open cijfer'}).click();
+test('seeded validated fixture opens only after stop, shows a sharp native grade, and persists on reload',async()=>{
+ const f=await launch(true);try{
+ await expect(f.page.getByRole('button',{name:'Open cijfer'})).toBeVisible();
+ const card=f.page.locator('.po-safe-native'),owner=card.locator('.po-preserved-owner'),grade=owner.locator('.cijfer');
+ await card.hover({position:{x:24,y:20}});
+ await expect(card).toHaveClass(/po-is-tilting/);
+ await expect(owner).not.toHaveCSS('transform','none');
+ await f.page.getByRole('button',{name:'Open cijfer'}).click();
  // Closed Shadow DOM inspected through the accessibility tree; no private extension APIs.
  const cdp=await f.context.newCDPSession(f.page);
  await clickAXButton(cdp,'Open Cijfer');
@@ -154,9 +325,16 @@ test('seeded validated fixture opens only after stop, persists, and reloads with
  const readAX=async()=>{const r=await cdp.send('Accessibility.getFullAXTree');return r.nodes.filter(n=>!n.ignored).map(n=>n.name?.value??'').join('\n');};expect(await readAX()).not.toContain('8,3');
  await expect.poll(async()=>{const s=await f.worker.evaluate(async()=> (await chrome.storage.local.get('poState')).poState);return s.records[key]?.state;},{timeout:12000}).toBe('opened');
  await expect.poll(readAX,{timeout:12000}).toContain('Cijfer 8,3');const saved=await f.worker.evaluate(async()=> (await chrome.storage.local.get('poState')).poState);expect(saved.collection).toHaveLength(1);await expect.poll(readAX).toContain('Terug naar SOMtoday');
- await clickAXButton(cdp,'Terug naar SOMtoday');await expect(f.page.locator('.po-opening-overlay')).toHaveCount(0);
+ await clickAXButton(cdp,'Terug naar SOMtoday');await expect(f.page.locator('.po-experience-host')).toHaveCount(0);
+ await card.hover({position:{x:24,y:20}});
+ await expect(card.getByRole('button',{name:'Cijfer opnieuw openen'})).toHaveCSS('opacity','1');
+ await expect(card).not.toHaveClass(/po-is-tilting|po-mask-grade/);
+ await expect(owner).toHaveCSS('transform','none');
+ await expect(owner).toHaveCSS('filter','none');
+ await expect(grade).toHaveCSS('filter','none');
+ await expect(grade).toHaveCSS('visibility','visible');
+ await expect(grade).toHaveText('8,3');
  await f.page.reload();await expect(f.page.locator('.po-safe-native')).toContainText('8,3');await expect(f.page.locator('sl-resultaat-item .cijfer')).toHaveCSS('visibility','visible');await expect(f.page.getByRole('button',{name:'Open cijfer'})).toHaveCount(0);
- await f.page.getByRole('tab',{name:'Inventaris',exact:true}).click();expect(await readAX()).toContain('Hoofdstuk 3');
  }finally{await f.dispose();}
 });
 
@@ -257,55 +435,6 @@ test('star is visible on its real reel card and lands inside it without a second
  await page.goto('http://127.0.0.1:5174/tester.html');await page.getByLabel('Cijfer').selectOption('*');await page.getByRole('button',{name:'Test opening',exact:true}).click();await page.getByRole('button',{name:'Open Cijfer',exact:true}).click();const lane=page.locator('.po-lane');await expect(lane).toBeVisible();await expect(page.locator('[data-target-folio="true"] .po-mystery-grade')).toHaveText('*');await expect(lane.locator('.po-mystery-grade').first()).toContainText(/\d/);await expect(page.locator('.po-grade')).toHaveCount(0);await captureLanding(page);await expect(page.locator('.po-grade')).toHaveText('*',{timeout:9000});const offset=await page.evaluate(()=>window.fixtureLandingOffset);expect(offset.inside).toBe(true);expect(Math.abs(offset.offset)).toBeLessThan(.01);await expect(page.locator('.po-grade')).toHaveText('*',{timeout:5000});await expect(page.locator('.po-grade')).toHaveAttribute('aria-label','Cijfer *');await expect(page.locator('.po-grade .po-digit-strip')).toHaveCount(0);
 });
 
-test('inventory is a native tab, protects only its route content, filters opened grades and survives browser history',async()=>{
- const f=await launch(true);try{
- const state=await f.worker.evaluate(async()=> (await chrome.storage.local.get('poState')).poState),entries=[opened('a','8,3',8.3,'Wiskunde A','Hoofdstuk 3',300),opened('b','5,8',5.8,'Engels','Essay',100),opened('c','*',null,'Bedrijfseconomie','Toets geldzaken',200)];
- const pendingKey='d'.repeat(64),pendingVersion='e'.repeat(64);state.records={[pendingKey]:{key:pendingKey,scope,version:pendingVersion,state:'pending',numeric:true,firstSeen:1,display:{...display,key:pendingKey,version:pendingVersion,value:'9,9',grade:9.9}}};state.collection=entries;await f.worker.evaluate(async s=>chrome.storage.local.set({poState:s}),state);
- await f.page.evaluate(({scope,record})=>window.postMessage({protocol:'po/1',surface:'recent',scope,records:[record],complete:false},location.origin),{scope,record:observedRecord});
- // Exercise a shell with the native header and tabs nested in the route,
- // which the former whole-route display:none strategy hid entirely.
- await expect(f.page.locator('sl-cijfers')).toBeVisible();
- await f.page.evaluate(()=>{const route=document.querySelector('sl-cijfers'),main=document.createElement('main');main.className='fixture-content';main.style.gridArea='content';main.style.maxWidth='720px';main.style.margin='0 auto';main.append(...route.children);route.append(main);route.style.display='grid';route.style.gridTemplateAreas='"header" "tabs" "content"';const bar=document.querySelector('sl-tab-bar'),header=document.querySelector('.fixture-header');bar.style.gridArea='tabs';header.style.gridArea='header';route.prepend(bar);route.prepend(header);});
- const button=f.page.getByRole('tab',{name:'Inventaris',exact:true});await expect(button).toBeVisible();expect(await f.page.getByRole('tab',{name:'Inventaris'}).count()).toBe(1);await button.click();
- const cdp=await f.context.newCDPSession(f.page),host=f.page.locator('.po-inventory-host');await expect(host).toBeVisible();await expect(button).toHaveAttribute('aria-selected','true');await expect(f.page.locator('sl-cijfers')).toBeVisible();await expect(f.page.locator('sl-laatsteresultaten')).toBeHidden();await expect(f.page.locator('.fixture-header')).toBeVisible();await expect(f.page.getByRole('tab',{name:'Rooster',exact:true})).toBeVisible();expect(await host.evaluate(n=>n.parentElement===document.body)).toBe(true);
- await expect.poll(()=>host.evaluate(n=>Math.abs(n.getBoundingClientRect().bottom-innerHeight))).toBeLessThan(2);await expect.poll(()=>host.evaluate(n=>Math.abs(n.getBoundingClientRect().top-document.querySelector('sl-tab-bar').getBoundingClientRect().bottom))).toBeLessThan(2);expect(await host.evaluate(n=>Math.abs(n.getBoundingClientRect().width-innerWidth))).toBeLessThan(1);
- const view=await readInventory(cdp);expect(view).toMatchObject({title:'Inventaris',values:['8,3','*','5,8'],cardCount:3});expect(view.text).toContain('3 geopend');expect(view.text).not.toContain('Gemiddelde');expect(view.text).not.toContain('Hoogste');expect(view.text).not.toContain('9,9');expect(view.text).not.toContain('veilig bewaard');expect(await f.page.locator('sl-cijfers').getAttribute('aria-hidden')).toBeNull();
- expect(await inventoryEval(cdp,function(root){const page=root.querySelector('.po-inventory-page'),style=getComputedStyle(page);return{scheme:style.colorScheme,background:style.backgroundColor,image:style.backgroundImage};})).toMatchObject({scheme:'dark',background:'rgba(0, 0, 0, 0)'});expect(await inventoryEval(cdp,function(root){return getComputedStyle(root.querySelector('.po-inventory-page')).backgroundImage;})).toContain('radial-gradient');
- expect(await inventoryEval(cdp,function(root){const seam=getComputedStyle(root.querySelector('.po-grade-card-shell'),'::before');return{content:seam.content,height:seam.height,opacity:seam.opacity};})).toMatchObject({content:'""',height:'1px',opacity:'0.45'});const card=await inventoryPoint(cdp,'.po-inventory-card');await f.page.mouse.move(card.x,card.y);await expect.poll(()=>inventoryEval(cdp,function(root){return getComputedStyle(root.querySelector('.po-grade-card-shell'),'::before').height;})).toBe('2px');await expect.poll(()=>inventoryEval(cdp,function(root){return getComputedStyle(root.querySelector('.po-grade-card-shell'),'::before').opacity;})).toBe('0.95');
- await clickInventory(f.page,cdp,'.po-inventory-filter-toggle');await expect.poll(()=>inventoryEval(cdp,root=>root.querySelector('.po-inventory-filter-toggle').getAttribute('aria-expanded'))).toBe('true');
- await clickInventory(f.page,cdp,'[aria-label="Vak"]');await expect.poll(()=>inventoryEval(cdp,root=>root.querySelector('[role="listbox"]')?.getAttribute('aria-label')??null)).toBe('Vak');
- await inventoryEval(cdp,function(root){root.querySelector('.po-inventory-select[aria-label="Vak"]').dispatchEvent(new FocusEvent('focusout',{bubbles:true,relatedTarget:null}));});
- await expect.poll(()=>inventoryEval(cdp,root=>root.querySelector('[role="listbox"]')?.getAttribute('aria-label')??null)).toBe('Vak');
- const engelsOption=await inventoryPoint(cdp,'[role="option"][data-value="Engels"]');await f.page.mouse.click(engelsOption.x,engelsOption.y);await expect.poll(()=>readInventory(cdp)).toMatchObject({values:['5,8'],cardCount:1});await expect.poll(()=>inventoryEval(cdp,root=>root.querySelector('.po-inventory-select[aria-label="Vak"]').innerText)).toContain('Engels');
- await clickInventory(f.page,cdp,'[aria-label="Verwijder vakfilter Engels"]');await expect.poll(()=>readInventory(cdp)).toMatchObject({cardCount:3});
- await chooseInventoryKeyboard(f.page,cdp,'[aria-label="Cijfergroep"]','gold');await expect.poll(()=>readInventory(cdp)).toMatchObject({values:['8,3'],cardCount:1});
- await chooseInventory(f.page,cdp,'[aria-label="Cijfergroep"]','neutral');await expect.poll(()=>readInventory(cdp)).toMatchObject({values:['*'],cardCount:1});
- await clickInventory(f.page,cdp,'.po-inventory-clear');await expect.poll(()=>readInventory(cdp)).toMatchObject({values:['8,3','*','5,8'],cardCount:3});
- await chooseInventory(f.page,cdp,'[aria-label="Vak"]','Bedrijfseconomie');await expect.poll(()=>readInventory(cdp)).toMatchObject({values:['*'],cardCount:1});await clickInventory(f.page,cdp,'[aria-label="Verwijder vakfilter Bedrijfseconomie"]');
- const search=await inventoryPoint(cdp,'.po-inventory-search input');await f.page.mouse.click(search.x,search.y);await f.page.keyboard.type('Essay');await expect.poll(()=>readInventory(cdp)).toMatchObject({values:['5,8'],cardCount:1});await f.page.keyboard.press('Control+A');await f.page.keyboard.press('Backspace');await expect.poll(()=>readInventory(cdp)).toMatchObject({cardCount:3});
- await f.page.keyboard.type('*');await expect.poll(()=>readInventory(cdp)).toMatchObject({values:['*'],cardCount:1});await f.page.keyboard.press('Control+A');await f.page.keyboard.press('Backspace');await expect.poll(()=>readInventory(cdp)).toMatchObject({cardCount:3});
- await chooseInventory(f.page,cdp,'[aria-label="Sorteren"]','oldest');await expect.poll(()=>readInventory(cdp)).toMatchObject({values:['5,8','*','8,3'],cardCount:3});
- await chooseInventory(f.page,cdp,'[aria-label="Sorteren"]','highest');await expect.poll(()=>readInventory(cdp)).toMatchObject({values:['8,3','5,8','*'],cardCount:3});
- await clickInventory(f.page,cdp,'[aria-label="Sortering terugzetten op nieuwste eerst"]');await expect.poll(()=>readInventory(cdp)).toMatchObject({values:['8,3','*','5,8'],cardCount:3});
- await inventoryEval(cdp,function(root){root.querySelector('.po-inventory-card').click();});await expect.poll(()=>inventoryEval(cdp,function(root){const dialog=root.querySelector('.po-grade-detail');return{open:dialog.open,title:dialog.querySelector('h2')?.textContent?.trim(),details:dialog.innerText};})).toMatchObject({open:true,title:'8,3'});await expect.poll(()=>inventoryEval(cdp,function(root){return root.querySelector('.po-grade-detail').innerText;})).toContain('Geopend');await f.page.keyboard.press('Escape');await expect.poll(()=>inventoryEval(cdp,function(root){return root.querySelector('.po-grade-detail').open;})).toBe(false);
- await f.page.waitForTimeout(850);
- await f.page.screenshot({path:'.impeccable/review/inventory.png'});
- await f.page.setViewportSize({width:390,height:844});await expect(f.page.locator('.fixture-header')).toBeVisible();await expect(button).toBeVisible();expect(await f.page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await expect.poll(()=>host.evaluate(n=>n.getBoundingClientRect().bottom-innerHeight)).toBeGreaterThanOrEqual(-2);await f.page.screenshot({path:'.impeccable/review/inventory-mobile.png'});await f.page.setViewportSize({width:1280,height:720});
- // Return the synthetic shell to its persistent fixture location before the
- // fixture replaces sl-root on history navigation (Angular keeps its real shell).
- await f.page.evaluate(()=>{document.body.prepend(document.querySelector('sl-tab-bar'));document.body.prepend(document.querySelector('.fixture-header'));});
- await f.page.goBack();await expect(host).toHaveCount(0);
- await button.focus();await f.page.keyboard.press('ArrowRight');await expect(f.page.getByRole('tab',{name:'Berichten',exact:true})).toHaveAttribute('aria-selected','true');await expect(host).toHaveCount(0);await expect(f.page.locator('sl-root')).toContainText('Rooster');
- }finally{await f.dispose();}
-});
-
-test('inventory empty state contains no sample grades and returns to Cijfers',async()=>{
- const f=await launch(true);try{await expect(f.page.getByRole('button',{name:'Open cijfer'})).toBeVisible();const tab=f.page.getByRole('tab',{name:'Inventaris',exact:true});await expect(tab).toBeVisible();await tab.click();await expect(tab).toHaveAttribute('aria-selected','true');const host=f.page.locator('.po-inventory-host'),cdp=await f.context.newCDPSession(f.page);await expect(host).toBeVisible();await expect.poll(()=>readInventory(cdp)).toMatchObject({heading:'Nog geen geopende cijfers',cardCount:0});await inventoryEval(cdp,function(root){root.querySelector('button').click();});await expect(host).toHaveCount(0);await expect(f.page.locator('sl-cijfers')).toBeVisible();}finally{await f.dispose();}
-});
-
-test('one click on Inventaris from another SOMtoday tab opens Cijfers and Inventory together',async()=>{
- const f=await launch(true);try{await expect(f.page.getByRole('button',{name:'Open cijfer'})).toBeVisible();await f.page.getByRole('tab',{name:'Rooster',exact:true}).click();await expect(f.page.locator('sl-cijfers')).toHaveCount(0);const tab=f.page.getByRole('tab',{name:'Inventaris',exact:true});await tab.click();await expect(f.page.locator('.po-inventory-host')).toBeVisible();await expect(tab).toHaveAttribute('aria-selected','true');await expect(f.page.locator('sl-cijfers')).toHaveCount(1);await expect(f.page.locator('sl-tab-bar')).toBeVisible();}finally{await f.dispose();}
-});
 test('development document-start diagnostic emits only stage/timing/component/visibility/route',async()=>{
  const f=await launch(false,'dist-dev');try{
  await expect(f.page.locator('.po-safe-native')).toBeVisible();
@@ -327,7 +456,6 @@ test('two stars including a legacy observed record open, reveal stars and persis
  await expect.poll(readAX).toContain('Cijfer *');
  const saved=await f.worker.evaluate(async()=> (await chrome.storage.local.get('poState')).poState);expect(saved.collection.map(r=>({value:r.value,grade:r.grade}))).toEqual([{value:'*',grade:null},{value:'*',grade:null}]);
  await f.page.reload();await expect(f.page.getByRole('button',{name:'Open cijfer'})).toHaveCount(0);await expect(f.page.locator('sl-resultaat-item .cijfer span')).toHaveText(['*','*']);
- await f.page.getByRole('tab',{name:'Inventaris',exact:true}).click();expect(await readAX()).toContain('*');
  }finally{await f.dispose();}
 });
 
@@ -460,7 +588,7 @@ test('UNCHANGED debug userscript pair remains fail-closed without an explicit sh
   await expect(f.page.getByText('Cijfer nog niet gekoppeld')).toBeVisible();await expect(f.page.getByRole('button',{name:'Open cijfer'})).toHaveCount(0);
  }finally{await f.dispose();}
 });
-test('PROVEN po/1 aliases share one pack, opened state, inventory entry and durable identity after reload',async()=>{
+test('PROVEN po/1 aliases share one pack, opened state, opened snapshot and durable identity after reload',async()=>{
  const records=[{...exactDebugRecord,columnId:'explicit-shared-column'},{...exactDebugExam,columnId:'explicit-shared-column'}];
  const f=await launch(false,process.env.PO_TEST_BUILD??'dist',false,{student:'debug-learner',raw:{},card:exactDebugCard});try{
   await f.page.emulateMedia({reducedMotion:'reduce'});await expect(f.page.locator('.po-safe-native')).toBeVisible();const debugScope=await injectDebug(f,records);
@@ -472,7 +600,41 @@ test('PROVEN po/1 aliases share one pack, opened state, inventory entry and dura
   await f.page.keyboard.press('Escape');await f.page.reload();await expect(f.page.locator('.po-safe-native')).toBeVisible();await injectDebug(f,[...records].reverse());
   await expect(f.page.locator('.po-safe-native')).toHaveAttribute('data-po-link-problem','matched');await expect(f.page.getByRole('button',{name:'Open cijfer'})).toHaveCount(0);await expect(f.page.locator('.cijfer')).toHaveText('6,3');
   const reloaded=await f.worker.evaluate(async()=> (await chrome.storage.local.get('poState')).poState);expect(reloaded.collection).toHaveLength(1);expect(Object.keys(reloaded.records)).toHaveLength(1);
-  await f.page.getByRole('tab',{name:'Inventaris',exact:true}).click();await expect(f.page.locator('.po-inventory-host')).toBeVisible();await expect.poll(()=>readInventory(cdp)).toMatchObject({cardCount:1,values:['6,3']});
+ }finally{await f.dispose();}
+});
+test('recent SOMtoday endpoints link identical replacement IDs after older dossier copies were saved locally',async()=>{
+ const student='debug-learner';
+ const f=await launch(false,process.env.PO_TEST_BUILD??'dist',false,{student,raw:{},card:exactDebugCard});
+ const progression='/rest/v1/geldendvoortgangsdossierresultaten/leerling/'+student;
+ const exam='/rest/v1/geldendexamendossierresultaten/leerling/'+student;
+ try{
+  await expect(f.page.locator('.po-safe-native')).toBeVisible();
+  const columnId='replacement-column';
+  const makeRaw=(family,id)=>({
+   $type:family==='exam'?'resultaten.RGeldendExamendossierResultaat':'resultaten.RGeldendVoortgangsdossierResultaat',
+   links:[{rel:'self',id,type:family==='exam'?'resultaten.RGeldendExamendossierResultaat':'resultaten.RGeldendVoortgangsdossierResultaat'}],
+   formattedResultaat:'6,3',isCijfer:true,isLabel:false,omschrijving:'Debugtoets',weging:4,
+   datumInvoerEerstePoging:'2026-10-01T00:00:00',periode:'DEBUG',toetscode:'PO-DEBUG',
+   additionalObjects:{vaknaam:'Nederlands',vakuuid:'po-debug-subject',resultaatkolom:{id:columnId,type:'Toetskolom'}}
+  });
+  let replacement=false;
+  for(const [path,family] of [[progression,'progression'],[exam,'exam']])await f.context.route('https://leerling.somtoday.nl'+path,route=>{
+   const current=makeRaw(family,family+'-current');
+   return route.fulfill({contentType:'application/json',body:JSON.stringify({items:replacement?[current]:[makeRaw(family,family+'-former'),current]})});
+  });
+  const fetchRecent=()=>f.page.evaluate(paths=>Promise.all(paths.map(path=>fetch(path))),[progression,exam]);
+  const state=()=>f.worker.evaluate(async()=> (await chrome.storage.local.get('poState')).poState);
+  await fetchRecent();
+  await expect.poll(async()=>Object.keys((await state()).records).length).toBe(4);
+  await expect(f.page.getByText('Cijfer nog niet gekoppeld')).toBeVisible();
+  replacement=true;
+  await f.page.reload();
+  await expect(f.page.locator('.po-safe-native')).toBeVisible();
+  await fetchRecent();
+  await expect(f.page.getByRole('button',{name:'Open cijfer'})).toHaveCount(1);
+  await expect(f.page.getByText('Cijfer nog niet gekoppeld')).toHaveCount(0);
+  expect(Object.keys((await state()).aliases)).toHaveLength(4);
+  expect(Object.keys((await state()).records)).toHaveLength(1);
  }finally{await f.dispose();}
 });
 test('distinct result columns and conflicting test codes cannot be merged by identical visible metadata',async()=>{
@@ -485,7 +647,7 @@ test('distinct result columns and conflicting test codes cannot be merged by ide
  }
 });
 
-test('legacy opened raw dossier entries migrate through the real bridge without duplicate inventory or replay',async()=>{
+test('legacy opened raw dossier entries migrate through the real bridge without duplicate openings or replay',async()=>{
  const f=await launch(false,process.env.PO_TEST_BUILD??'dist',false,{student:'debug-learner',raw:{},card:exactDebugCard});try{
   await expect(f.page.locator('.po-safe-native')).toBeVisible();
   const state=await f.worker.evaluate(async()=> (await chrome.storage.local.get('poState')).poState),account=hash(state.salt,'account','debug-learner');
@@ -502,13 +664,13 @@ test('legacy opened raw dossier entries migrate through the real bridge without 
  }finally{await f.dispose();}
 });
 
-test('the vakgemiddelden URL has no injected extension UI or hidden grade styles',async()=>{
+test('the vakgemiddelden URL has no injected grade UI or hidden grade styles',async()=>{
  const f=await launch();try{
   await f.page.goto('https://leerling.somtoday.nl/cijfers/vakgemiddelden');
   await expect(f.page.locator('sl-cijfers')).toBeVisible();
   await f.page.evaluate(()=>{document.querySelector('sl-cijfers').innerHTML='<h1>Vakgemiddelden</h1><sl-vakgemiddelde-item-cijfer><span>7,2</span></sl-vakgemiddelde-item-cijfer><sl-laatste-resultaat-item><sl-resultaat-item><div class="root"><div class="cijfer"><span>7,2</span></div></div></sl-resultaat-item></sl-laatste-resultaat-item>';});
   await expect(f.page.locator('sl-vakgemiddelde-item-cijfer')).toBeVisible();
-  await expect(f.page.locator('.po-safe-native,.po-experience-host,.po-inventory-tab,.po-derived-placeholder,.po-overview-status')).toHaveCount(0);
+  await expect(f.page.locator('.po-safe-native,.po-experience-host,.po-derived-placeholder,.po-overview-status')).toHaveCount(0);
   await expect(f.page.locator('sl-laatste-resultaat-item .cijfer span')).toHaveText('7,2');
   expect(await f.page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--po-shield-installed').trim())).toBe('');
  }finally{await f.dispose();}
@@ -519,10 +681,140 @@ test('SPA navigation into vakgemiddelden removes mounted effects and resumes on 
   await expect(f.page.locator('.po-safe-native')).toBeVisible();
   await f.page.evaluate(()=>{history.pushState({},'', '/cijfers/vakgemiddelden');document.querySelector('sl-root').innerHTML='<sl-home><sl-cijfers><h1>Vakgemiddelden</h1><sl-vakgemiddelde-item-cijfer><span>7,2</span></sl-vakgemiddelde-item-cijfer></sl-cijfers></sl-home>';});
   await expect(f.page.locator('sl-vakgemiddelde-item-cijfer')).toBeVisible();
-  await expect(f.page.locator('.po-safe-native,.po-experience-host,.po-inventory-tab,.po-derived-placeholder,.po-overview-status')).toHaveCount(0);
+  await expect(f.page.locator('.po-safe-native,.po-experience-host,.po-derived-placeholder,.po-overview-status')).toHaveCount(0);
   await expect(f.page.locator('html')).toHaveAttribute('data-po-route-excluded','true');
   const observations=await f.page.evaluate(async()=>{let count=0;const listener=(event)=>{if(event.source===window&&event.data?.protocol==='po/1')count++;};window.addEventListener('message',listener);await fetch('/rest/v1/geldendvoortgangsdossierresultaten/leerling/fixture-student');await new Promise(resolve=>setTimeout(resolve,30));window.removeEventListener('message',listener);return count;});expect(observations).toBe(0);
   await f.page.evaluate(()=>{history.pushState({},'', '/cijfers');window.mount();});
   await expect(f.page.locator('.po-safe-native')).toBeVisible();await expect(f.page.locator('html')).not.toHaveAttribute('data-po-route-excluded');
  }finally{await f.dispose();}
+});
+
+test.use({launchOptions:{args:['--enable-unsafe-swiftshader']}});
+
+test.describe('Three.js Stadionopening',()=>{
+ test('loads the packaged renderer and saves only after the final cue',async()=>{
+  const f=await launch();
+  try{
+   await f.worker.evaluate(()=>chrome.storage.local.set({poOpeningStyle:'fut'}));
+   await f.page.reload();
+   await f.page.getByRole('button',{name:'Open cijfer'}).click();
+   const cdp=await f.context.newCDPSession(f.page);
+   await clickAXButton(cdp,'Open Cijfer');
+   const rendererStarted=async()=>{
+    const {root}=await cdp.send('DOM.getDocument',{depth:-1,pierce:true});
+    const walk=node=>node.nodeName==='CANVAS'&&node.attributes.includes('three')||
+     [...(node.children??[]),...(node.shadowRoots??[])].some(walk);
+    return walk(root);
+   };
+   await expect.poll(rendererStarted).toBe(true);
+   await expect.poll(()=>openingEval(cdp,root=>root.querySelector('canvas.po-walkout-canvas')?.dataset.cardArt)).toBe('gold');
+   const readCollection=()=>f.worker.evaluate(async()=> (await chrome.storage.local.get('poState')).poState.collection);
+   expect(await readCollection()).toHaveLength(0);
+   await clickAXButton(cdp,'Direct tonen');
+   await expect.poll(readCollection).toMatchObject([{value:'8,3'}]);
+   await expect.poll(async()=>JSON.stringify(await cdp.send('Accessibility.getFullAXTree'))).toContain('Cijfer 8,3');
+  }finally{await f.dispose();}
+ });
+
+ test('renders a real scene before revealing and fits narrow screens',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.addInitScript(()=>{
+   Object.defineProperty(navigator,'hardwareConcurrency',{value:4});
+   window.fixtureDrawCalls=0;
+   const prototype=WebGL2RenderingContext.prototype;
+   for(const name of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced']){
+    const draw=prototype[name];
+    prototype[name]=function(...args){window.fixtureDrawCalls++;return draw.apply(this,args);};
+   }
+  });
+  await page.goto('http://127.0.0.1:5174/tester.html');
+  await page.getByRole('button',{name:'Test opening',exact:true}).click();
+  await page.getByRole('tab',{name:'Stadionopening',exact:true}).click();
+  await page.getByRole('button',{name:'Open Cijfer',exact:true}).click();
+  const canvas=page.locator('canvas.po-walkout-canvas[data-renderer="three"]');
+  await expect(canvas).toBeVisible();
+  await expect(canvas).toHaveAttribute('data-quality','economy');
+  expect(await canvas.evaluate(node=>[node.width,node.height].every(size=>size>100))).toBe(true);
+  await expect(page.locator('.po-grade')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Direct tonen'})).toBeInViewport();
+  await expect(page.getByRole('button',{name:'Openen annuleren'})).toBeInViewport();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(390);
+  await expect(canvas).toHaveAttribute('data-card','counting',{timeout:10000});
+  await expect(canvas).toHaveAttribute('data-card-art','electric');
+  const drawCalls=await page.evaluate(()=>window.fixtureDrawCalls);
+  expect(drawCalls).toBeGreaterThan(0);
+  const ticker=page.locator('.po-walkout-grade .beui-ticker');
+  await expect(ticker.locator('.po-visually-hidden')).toHaveText('8,9');
+  await expect(page.locator('.po-grade')).toHaveCount(0);
+  const motion=await ticker.locator('.beui-ticker-col').first().evaluate(node=>new Promise(resolve=>{
+   const positions=new Set();let blurred=false;
+   const until=performance.now()+340;
+   function sample(){
+    const style=getComputedStyle(node);
+    positions.add(style.transform);
+    blurred||=Number.parseFloat(style.filter.match(/blur\(([\d.]+)/)?.[1]??'0')>0;
+    if(performance.now()<until)requestAnimationFrame(sample);
+    else resolve({positions:positions.size,blurred});
+   }
+   sample();
+  }));
+  expect(motion.positions).toBeGreaterThan(2);
+  expect(motion.blurred).toBe(true);
+  await expect(canvas).toHaveAttribute('data-card','revealed',{timeout:10000});
+  expect(await page.evaluate(()=>window.fixtureDrawCalls)).toBe(drawCalls);
+  await expect(page.locator('.po-grade')).toHaveCount(0);
+  await expect(page.locator('.po-grade')).toHaveAttribute('aria-label','Cijfer 8,9',{timeout:10000});
+  await expect(page.locator('.po-result-rank-label')).toHaveText('WALKOUT');
+  await expect(page.locator('[data-card-art="electric"] .po-result-folio')).toHaveCSS('background-image',/electric\.webp/);
+  await expect(canvas).toHaveCount(0);
+ });
+
+ test('economy mode limits pixels and paints the saved result details into the WebGL card texture',async({browser})=>{
+  const page=await browser.newPage({viewport:{width:1366,height:768},deviceScaleFactor:2});
+  try{
+   await page.addInitScript(()=>{
+    Object.defineProperty(navigator,'hardwareConcurrency',{value:4});
+    const paint=CanvasRenderingContext2D.prototype.fillText;
+    window.fixtureCardPaint=[];
+    CanvasRenderingContext2D.prototype.fillText=function(text,...args){
+     if(this.canvas.width===800&&this.canvas.height===1200)window.fixtureCardPaint.push(text);
+     return paint.call(this,text,...args);
+    };
+   });
+   await page.goto('http://127.0.0.1:5174/tester.html');
+   await page.getByLabel('Cijfer').selectOption('ZG');
+   await page.getByLabel('Stijl').selectOption('fut');
+   await page.getByRole('button',{name:'Test opening',exact:true}).click();
+   await page.getByRole('button',{name:'Open Cijfer',exact:true}).click();
+   const canvas=page.locator('canvas.po-walkout-canvas[data-renderer="three"]');
+   await expect(canvas).toHaveAttribute('data-quality','economy');
+   const movingPixels=await canvas.evaluate(node=>node.width*node.height);
+   expect(movingPixels).toBeLessThanOrEqual(560000);
+   await expect(page.locator('.po-walkout-grade')).toHaveCount(0);
+   await expect(canvas).toHaveAttribute('data-card','revealed',{timeout:10000});
+   const cardPixels=await canvas.evaluate(node=>node.width*node.height);
+   expect(cardPixels).toBeGreaterThan(movingPixels*2);
+   expect(cardPixels).toBeLessThanOrEqual(1500000);
+   await expect(page.locator('.po-grade')).toHaveCount(0);
+   await expect(page.locator('.po-walkout-grade')).toHaveText('ZG');
+   // Canvas text can wrap differently with the fonts available on each CI host.
+   const painted=(await page.evaluate(()=>window.fixtureCardPaint)).join(' ');
+   expect(painted).toMatch(/Wiskunde A\s+Hoofdstuk 3\s+\u00b7\s+Differenti\u00ebren/);
+   expect(painted).toMatch(/4 okt 2026\s+\u00b7\s+Weging 2\u00d7/);
+   await expect(page.locator('.po-grade')).toHaveText('ZG');
+  }finally{await page.close();}
+ });
+
+ test('falls back to the exact result when the graphics context is lost',async({page})=>{
+  await page.goto('http://127.0.0.1:5174/tester.html');
+  await page.getByLabel('Stijl').selectOption('fut');
+  await page.getByLabel('Cijfer').selectOption('4,8');
+  await page.getByRole('button',{name:'Test opening',exact:true}).click();
+  await page.getByRole('button',{name:'Open Cijfer',exact:true}).click();
+  const canvas=page.locator('canvas.po-walkout-canvas[data-renderer="three"]');
+  await expect(canvas).toBeVisible();
+  await canvas.evaluate(node=>node.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+  await expect(page.locator('.po-grade')).toHaveAttribute('aria-label','Cijfer 4,8');
+  await expect(canvas).toHaveCount(0);
+ });
 });

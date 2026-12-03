@@ -24,7 +24,7 @@ test('all landing variants center the real grade and sound every forward and ret
     const pitch=parseFloat(getComputedStyle(strip.children[0]).width)+parseFloat(getComputedStyle(strip).columnGap);
     const samples=new Float32Array(context.tickAnalyser.fftSize);context.tickAnalyser.getFloatTimeDomainData(samples);
     const energy=Math.sqrt(samples.reduce((sum,v)=>sum+v*v,0)/samples.length);
-    window.reelFrames.push({time,position:new DOMMatrixReadOnly(getComputedStyle(strip).transform).m41,pitch,energy});requestAnimationFrame(record);
+    window.reelFrames.push({time,position:new DOMMatrixReadOnly(getComputedStyle(strip).transform).m41,pitch,width:lane.clientWidth,energy});requestAnimationFrame(record);
    };requestAnimationFrame(record);
    const observer=new MutationObserver(()=>{if(!document.querySelector('.po-phase-stopped'))return;
     const marker=lane.querySelector('.po-marker').getBoundingClientRect(),target=lane.querySelector('[data-target-folio="true"]').getBoundingClientRect();
@@ -39,7 +39,7 @@ test('all landing variants center the real grade and sound every forward and ret
    for(let i=1;i<frames.length;i++){
     const a=frames[i-1],b=frames[i];
     // Convert screen translation back to logical card position (initial index 4).
-    const width=document.querySelector('.po-lane')?.clientWidth??0;
+    const width=a.width??document.querySelector('.po-lane')?.clientWidth??0;
     const card=width/2-(a.pitch-20)/2-4*a.pitch;
     const pa=(card-a.position)/a.pitch,pb=(card-b.position)/b.pitch;
     for(let boundary=Math.floor(pa+.5)+.5;boundary<=pb;boundary++)crossings.push({boundary,direction:1,time:a.time+(b.time-a.time)*(boundary-pa)/(pb-pa)});

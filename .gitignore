@@ -30,7 +30,9 @@ SHA256SUMS.txt
 dist-snapshot-*/
 
 release-packages/
+local-old-builds/
 extension/magister/verification/
+extension/verification/
 extension/magister/assets/*.wav
 extension/magister/assets/opening-start.mp3
 extension/magister/assets/reel-tick.mp3
@@ -41,3 +43,8 @@ extension/magister/assets/inventory-music*
 AGENTS.md
 PRODUCT.md
 design.md
+
+# Local Tailscale shortcut and website tool cache.
+/website/team-creator/cijfers/
+/website/team-creator/controls.js
+/website/.vite/

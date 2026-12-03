@@ -40,7 +40,7 @@ export class Bridge {
  const live={record,key,scope,version,rawKey:key,rawVersion:version};inputs.push(live);this.records.set(recordIdentityKey(record),live);
  }
  if(!message.scope&&inputs.length<message.records.length&&this.waiting.length<32)this.waiting.push(message);
- if(inputs.length){this.state=await command({kind:'observe',inputs,scope:message.scope??inputs[0].scope,surface:message.surface});this.rebind();this.changed();}
+ if(inputs.length||message.recentFamily){this.state=await command({kind:'observe',inputs,scope:message.scope??inputs[0].scope,surface:message.surface,...(message.recentFamily&&{recentFamily:message.recentFamily})});this.rebind();this.changed();}
  else if(scopeChanged)this.changed();
  if(message.scope&&this.waiting.length){const pending=this.waiting.splice(0);for(const p of pending)if(p)await this.consume(p);}
  }

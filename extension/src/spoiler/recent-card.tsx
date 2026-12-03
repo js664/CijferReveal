@@ -3,7 +3,7 @@ import {motion} from 'motion/react';
 import type {DisplayResult,ResultRecord} from '../../shared/results/types';
 import type {Lifecycle} from '../../shared/state/schema';
 import {cardFields,fieldTextNodes} from '../somtoday/dom-card';
-export interface Presentation { host:HTMLElement;update:(result:ResultRecord|null,status:Lifecycle|undefined,display:DisplayResult|undefined,onOpen:(result:DisplayResult,origin:HTMLElement)=>void,onRetry?:()=>void)=>void;dispose:()=>void; }
+export interface Presentation { host:HTMLElement;update:(result:ResultRecord|null,status:Lifecycle|undefined,display:DisplayResult|undefined,onOpen:(result:DisplayResult,origin:HTMLElement)=>void,onRetry?:()=>void,waiting?:boolean)=>void;dispose:()=>void; }
 const MASK='?';
 type NativeValue={element:HTMLElement|null;parts:{node:Text;text:string}[]};
 type NativeSnapshot={grade:NativeValue;weight:NativeValue};
@@ -36,10 +36,10 @@ function maskNativeValues(owner:HTMLElement,blocked:boolean){
  }
  nativeSnapshots.set(owner,snapshot);
 }
-function Actions({pending,opened,unresolved,display,onOpen,onRetry}:{pending:boolean;opened:boolean;unresolved:boolean;display:DisplayResult|undefined;onOpen:(result:DisplayResult,origin:HTMLElement)=>void;onRetry?:()=>void}){
- return <>{pending&&display&&<div className="po-card-cover"><motion.div initial={{opacity:0,y:4}} animate={{opacity:1,y:0}} transition={{duration:.22}}><strong>NIEUW CIJFER</strong><br/><button className="po-open" onClick={e=>{e.stopPropagation();onOpen(display,e.currentTarget);}}>Open cijfer</button></motion.div></div>}{opened&&display&&<button className="po-replay" type="button" aria-label="Cijfer opnieuw openen" title="Opnieuw openen" onClick={e=>{e.stopPropagation();onOpen(display,e.currentTarget);}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M19 12a7 7 0 1 1-2-4.95L20 12"/></svg></button>}{unresolved&&<div className="po-card-cover po-unresolved"><span>Cijfer nog niet gekoppeld</span>{onRetry&&<button className="po-open" onClick={e=>{e.stopPropagation();onRetry();}}>Pagina opnieuw laden</button>}</div>}</>;
+function Actions({pending,opened,unresolved,waiting,display,onOpen,onRetry}:{pending:boolean;opened:boolean;unresolved:boolean;waiting:boolean;display:DisplayResult|undefined;onOpen:(result:DisplayResult,origin:HTMLElement)=>void;onRetry?:()=>void}){
+ return <>{pending&&display&&<div className="po-card-cover"><motion.div initial={{opacity:0,y:4}} animate={{opacity:1,y:0}} transition={{duration:.22}}><strong>NIEUW CIJFER</strong><br/><button className="po-open" onClick={e=>{e.stopPropagation();onOpen(display,e.currentTarget);}}>Open cijfer</button></motion.div></div>}{opened&&display&&<button className="po-replay" type="button" aria-label="Cijfer opnieuw openen" title="Opnieuw openen" onClick={e=>{e.stopPropagation();onOpen(display,e.currentTarget);}}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M19 12a7 7 0 1 1-2-4.95L20 12"/></svg></button>}{unresolved&&<div className="po-card-cover po-unresolved"><span>{waiting?"Even wachten op de cijferanimatie.":"Cijfer nog niet gekoppeld"}</span>{onRetry&&!waiting&&<button className="po-open" onClick={e=>{e.stopPropagation();onRetry();}}>Pagina opnieuw laden</button>}</div>}</>;
 }
-export function presentCard(owner:HTMLElement,result:ResultRecord|null,status:Lifecycle|undefined,display:DisplayResult|undefined,onOpen:(result:DisplayResult,origin:HTMLElement)=>void,onRetry?:()=>void):Presentation{
+export function presentCard(owner:HTMLElement,result:ResultRecord|null,status:Lifecycle|undefined,display:DisplayResult|undefined,onOpen:(result:DisplayResult,origin:HTMLElement)=>void,onRetry?:()=>void,waiting=false):Presentation{
  const host=document.createElement('div');host.className='po-safe-native';host.style.width='100%';if(display)host.dataset.poKey=display.key;
  const parent=owner.parentNode;if(!parent)throw new Error('Result card has no parent.');
  parent.insertBefore(host,owner);host.append(owner);owner.classList.add('po-preserved-owner');
@@ -47,7 +47,7 @@ export function presentCard(owner:HTMLElement,result:ResultRecord|null,status:Li
  const snapshots=new Map<HTMLElement,Map<string,string|null>>();
  for(const node of [owner,...owner.querySelectorAll<HTMLElement>('[aria-label],[title],[aria-describedby],[aria-labelledby]')])snapshots.set(node,new Map(['aria-hidden','aria-label','title','aria-describedby','aria-labelledby'].map(a=>[a,node.getAttribute(a)])));
  const originalInert=owner.inert;let disposed=false;
- const update=(nextResult:ResultRecord|null,nextStatus:Lifecycle|undefined,nextDisplay:DisplayResult|undefined,nextOpen:typeof onOpen,nextRetry=onRetry)=>{
+ const update=(nextResult:ResultRecord|null,nextStatus:Lifecycle|undefined,nextDisplay:DisplayResult|undefined,nextOpen:typeof onOpen,nextRetry=onRetry,nextWaiting=false)=>{
  if(disposed)return;
  const pending=nextStatus==='pending'&&!!nextDisplay;
  const opened=nextStatus==='opened'&&!!nextDisplay;
@@ -55,17 +55,21 @@ export function presentCard(owner:HTMLElement,result:ResultRecord|null,status:Li
  const safeGrade=!!nextResult&&(nextStatus==='baseline'||nextStatus==='opened'||nextStatus==='observed-nonnumeric');
  const blocked=!safeGrade;
  host.classList.toggle('po-pending',pending);host.classList.toggle('po-mask-grade',blocked);host.classList.toggle('po-unresolved-state',!nextResult||nextStatus==='unresolved'||!nextStatus);
+ if(!pending&&host.classList.contains('po-is-tilting'))resetTilt(true);
  if(nextDisplay)host.dataset.poKey=nextDisplay.key;else delete host.dataset.poKey;
  owner.inert=blocked;
  if(blocked)owner.setAttribute('aria-hidden','true');else owner.removeAttribute('aria-hidden');
  maskNativeValues(owner,blocked);
  for(const [node,attrs] of snapshots){if(blocked){for(const attr of ['aria-label','title','aria-describedby','aria-labelledby'])node.removeAttribute(attr);}else{for(const [attr,value] of attrs){if(value===null)node.removeAttribute(attr);else node.setAttribute(attr,value);}}}
- root.render(<Actions pending={pending} opened={opened} unresolved={unresolved} display={nextDisplay??undefined} onOpen={nextOpen} onRetry={nextRetry}/>);
+ root.render(<Actions pending={pending} opened={opened} unresolved={unresolved} waiting={nextWaiting} display={nextDisplay??undefined} onOpen={nextOpen} onRetry={nextRetry}/>);
  };
- const resetTilt=()=>{host.classList.remove('po-is-tilting','po-is-hover');host.style.setProperty('--po-tilt-rx','0deg');host.style.setProperty('--po-tilt-ry','0deg');};
- host.addEventListener('pointermove',event=>{if(event.pointerType==='touch'||!owner.querySelector('.root'))return;const rect=host.getBoundingClientRect();if(!rect.width||!rect.height)return;const x=Math.max(0,Math.min(1,(event.clientX-rect.left)/rect.width)),y=Math.max(0,Math.min(1,(event.clientY-rect.top)/rect.height));host.style.setProperty('--po-tilt-rx',`${(0.5-y)*8}deg`);host.style.setProperty('--po-tilt-ry',`${(x-0.5)*8}deg`);host.style.setProperty('--po-tilt-gx',`${x*100}%`);host.style.setProperty('--po-tilt-gy',`${y*100}%`);host.classList.add('po-is-tilting','po-is-hover');});
- host.addEventListener('pointerleave',resetTilt);host.addEventListener('pointercancel',resetTilt);
+ let bounds:DOMRect|null=null,frame:number|undefined,pendingMove:{x:number;y:number}|null=null;
+ const applyTilt=(clientX:number,clientY:number)=>{if(!host.classList.contains('po-pending')||!owner.querySelector('.root'))return;const rect=bounds??host.getBoundingClientRect();bounds=rect;if(!rect.width||!rect.height)return;const x=Math.max(0,Math.min(1,(clientX-rect.left)/rect.width)),y=Math.max(0,Math.min(1,(clientY-rect.top)/rect.height));host.style.setProperty('--po-tilt-rx',`${(0.5-y)*8}deg`);host.style.setProperty('--po-tilt-ry',`${(x-0.5)*8}deg`);host.style.setProperty('--po-tilt-tx',`${((x-0.5)*rect.width).toFixed(1)}px`);host.style.setProperty('--po-tilt-ty',`${((y-0.5)*rect.height).toFixed(1)}px`);host.classList.add('po-is-tilting');};
+ const resetTilt=(keepHover=false)=>{if(frame!==undefined){cancelAnimationFrame(frame);frame=undefined;}pendingMove=null;bounds=null;host.classList.remove('po-is-tilting');if(!keepHover)host.classList.remove('po-is-hover');for(const axis of ['rx','ry','tx','ty'])host.style.removeProperty(`--po-tilt-${axis}`);};
+ host.addEventListener('pointerenter',event=>{if(event.pointerType==='touch')return;host.classList.add('po-is-hover');});
+ host.addEventListener('pointermove',event=>{if(event.pointerType==='touch')return;host.classList.add('po-is-hover');if(!host.classList.contains('po-pending'))return;if(frame!==undefined){pendingMove={x:event.clientX,y:event.clientY};return;}applyTilt(event.clientX,event.clientY);frame=requestAnimationFrame(()=>{frame=undefined;if(pendingMove){const next=pendingMove;pendingMove=null;applyTilt(next.x,next.y);}});});
+ host.addEventListener('pointerleave',()=>resetTilt());host.addEventListener('pointercancel',()=>resetTilt());
  const originalParent=parent,originalNext=host.nextSibling;
  const dispose=()=>{if(disposed)return;disposed=true;resetTilt();root.unmount();maskNativeValues(owner,false);owner.classList.remove('po-preserved-owner');owner.inert=originalInert;for(const [node,attrs] of snapshots)for(const [attr,value] of attrs){if(value===null)node.removeAttribute(attr);else node.setAttribute(attr,value);}if(host.isConnected){if(owner.isConnected)originalParent.insertBefore(owner,originalNext?.parentNode===originalParent?originalNext:host);host.remove();}};
- const presentation={host,update,dispose};update(result,status,display,onOpen,onRetry);return presentation;
+ const presentation={host,update,dispose};update(result,status,display,onOpen,onRetry,waiting);return presentation;
 }

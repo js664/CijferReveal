@@ -1,5 +1,91 @@
 # Wat is er veranderd?
 
+## Versie 4.0.0
+
+- **Stadionopening:** optionele 3D-onthulling met zes kaartontwerpen, minder beweging en Direct tonen.
+- **Opstelling:** een elftal maken en opslaan in SOMtoday; exporteer als afbeelding of JSON.
+- **Magister:** ondersteunde individuele cijfers zijn ook te openen in het ingebouwde Cijferoverzicht en in de vernieuwde tabel van Study Tools. De bestaande lijst met laatste cijfers blijft beschikbaar.
+- **SOMtoday Mod:** de optelanimatie mag niet bepalen welk resultaat CijferReveal aan een kaart koppelt.
+
+## Versie 0.3.15
+
+- De stadionopening heeft zes kaartontwerpen voor verschillende cijferniveaus. Het cijfer, vak, de toets, datum en weging worden op de kaart getoond.
+
+## Versie 0.3.14
+
+- De logo’s op het speelveld in **Opstelling** zijn verwijderd. De bronvermelding staat in de README.
+
+## Versie 0.3.13
+
+- **Opstelling** gebruikt het speelveld en het kaartkader van FUT.GG, met toestemming en bronvermelding.
+- De spelerskiezer opent naast het veld op desktop en als dialoog op telefoons.
+
+## Versie 0.3.12
+
+- **Opstelling** heeft een rustigere, Nederlandstalige editor. Minder gebruikte acties staan onder **Meer**.
+- De hoofdknoppen, beoordeling en chemiescore gebruiken beUI-componenten.
+
+## Versie 0.3.11 — 1 december 2026
+
+- **Opstelling** opent binnen SOMtoday. De bovenbalk blijft zichtbaar.
+- Recente cijfers worden weer gekoppeld als SOMtoday oude resultaat-ID’s vervangt terwijl de dossiergegevens hetzelfde blijven.
+
+## Versie 0.3.10 — 1 december 2026
+
+- **Opstelling** staat op desktop in de hoofdnavigatie van SOMtoday, naast **Cijfers** in dezelfde rij als **Rooster** en **Studiewijzer**.
+
+## Versie 0.3.9 — 1 december 2026
+
+- **Opstelling** opent Squad Studio vanuit de bovenbalk van SOMtoday. Op een telefoon is de knop herkenbaar aan het voetbalveldicoon.
+
+## Versie 0.3.8 — 28 november 2026
+
+- De inventaris is verwijderd uit SOMtoday en Magister. Geopende cijfers blijven zichtbaar op hun eigen cijferpagina en kunnen opnieuw worden geopend.
+
+## Versie 0.3.7 — 28 november 2026
+
+- Bij het onthullen van een O of een cijfer lager dan 5,5 speelt eerst `tuco-get-out.mp3`. Zodra dat fragment is afgelopen, volgt `meme-violin-sad-violin.mp3`.
+- Geopende SOMtoday-cijfers blijven scherp, ook wanneer je met de muis over de kaart gaat.
+
+## Versie 0.3.6 — 28 november 2026
+
+- De stadiondeuren openen tijdens een oplichtende tunnelrand. De camera maakt een boog en komt voor de kaart tot stilstand terwijl de stadionlichten naar de kaart toe bewegen.
+- De 3D-renderer verdeelt frames regelmatiger over beeldschermen met verschillende verversingssnelheden. Tijdens het rollen van het cijfer blijft de 3D-scène stilstaan.
+
+## Versie 0.3.5 — 28 november 2026
+
+- De stadionopening gebruikt weer rollende cijfers met bewegingsonscherpte. De 3D-scène blijft stilstaan terwijl de browser alleen de cijfers animeert.
+
+## Versie 0.3.4 — 28 november 2026
+
+- De stadionopening neemt meer tijd voor de tunnel, de stadiondeuren en de onthulling. Numerieke cijfers tellen op de 3D-kaart op tot hun echte waarde.
+- De kaart en het cijfer krijgen bij de onthulling een hogere resolutie. Tijdens de camerabeweging blijft de zuinige rendering beschikbaar.
+
+## Versie 0.3.3 — 28 november 2026
+
+- Het cijfer, vak, de toetsomschrijving, datum en weging verschijnen eerst op de 3D-kaart, met extra stadionverlichting. Daarna volgt de gewone resultaatweergave.
+- De stadionopening verlaagt automatisch de renderresolutie en het aantal frames op tragere apparaten.
+
+## Versie 0.3.2 — 28 november 2026
+
+- Stadionopening gebruikt Three.js voor een tunnel, opengaande stadiondeuren en een draaiende cijferkaart in SOMtoday en Magister.
+- Met **Direct tonen** sla je de animatie over. Verminderde beweging en browsers zonder WebGL2 gebruiken een korte weergave.
+- De stadionopening slaat het cijfer bij de onthulling op. Annuleren tijdens de animatie laat het cijfer ongeopend.
+
+## Versie 0.3.1 — 9 oktober 2026
+
+- Inventaris/Inventory is tijdelijk verborgen in SOMtoday en Magister. Opgeslagen resultaten en geopende-cijfergeschiedenis blijven behouden.
+
+
+## Versie 0.3.0 — 9 oktober 2026
+
+- Eén universele extensie voor SOMtoday en Magister, met aparte adapters en één achtergrondworker. Gelijktijdig openen in beide omgevingen behoudt alle resultaten.
+- Inventarissen blijven per schoolomgeving en account gescheiden. Reset geldt voor beide omgevingen. Bestaande SOMtoday-opslag en resultaatcodes blijven behouden. Opslag uit een apart geïnstalleerde Magister-extensie wordt niet automatisch overgezet.
+- Lokale Chrome Web Store-versie: alle GitHub-updatecontroles en updateberichten zijn verwijderd. De browser verzorgt updates via de store; de extensie heeft geen GitHub-hosttoegang meer.
+- Opgeslagen weergaven, instellingen en metadata worden veilig gevalideerd. Ongeldige inventarisitems worden verwijderd; corrupte records worden niet stilzwijgend gereset.
+- Productiebuilds en browsertests controleren beide adapters in hetzelfde pakket.
+
+
 ## Versie 0.2.8 — 8 oktober 2026
 
 - Nieuwe Magister-extensie: open maximaal 25 recente cijfers met dezelfde animatie, geluiden en lokale inventaris. Beide ZIP-bestanden staan samen in één normale GitHub-release. De website waarschuwt voor mogelijke bugs voordat je Magister downloadt. SOMtoday blijft de stabiele CijferReveal.zip.

@@ -17,7 +17,7 @@ chrome.runtime.onMessage.addListener((message,sender,reply)=>{
   switch(c.kind){
    case 'read':break;
    case 'observe':
-    await observeLogicalResults(state,c.inputs);
+    await observeLogicalResults(state,c.inputs,undefined,c.scope&&c.recentFamily?{scope:c.scope,family:c.recentFamily}:undefined);
     if(c.scope)noteCoverage(state,c.scope,c.surface,LIVE_PROFILE);break;
    case 'open':markOpened(state,c.key,c.version,c.scope,undefined,c.generation);break;
    case 'cancel-open':cancelOpened(state,c.key,c.version,c.scope,c.generation);break;

@@ -1,22 +1,30 @@
 import {debug,errorData} from '../diagnostics';
+import {isLowResult} from './tiers';
 import type {Settings} from '../state/schema';
 import {ORIGINAL_SPIN_MS,type SpinPlan} from './ReelEngine';
 export const ORIGINAL_TICK_OFFSET=5.3,ORIGINAL_TICK_DURATION=.17,ORIGINAL_REVEAL_OFFSET=6.47;
+const LOW_GRADE_CUES=['tuco-get-out.mp3','meme-violin-sad-violin.mp3'] as const;
 export class OpeningAudio {
  private context:AudioContext|null=null;
  private buffers=new Map<string,AudioBuffer>();
  private sources:AudioBufferSourceNode[]=[];
+ private walkoutVoices=new Set<OscillatorNode>();
  private preparing:Promise<void>|null=null;
+ private preparingLow:Promise<void>|null=null;
+ private playbackGeneration=0;
  constructor(private url:(name:string)=>string){}
- prepare(){
-  if(this.preparing)return this.preparing;
-  this.preparing=(async()=>{try{
-   this.context??=new AudioContext();
-   await Promise.all(['case-opening.mp3','high-grade-accent.mp3'].map(async name=>{
-    try{const data=await fetch(this.url(name)).then(r=>{if(!r.ok)throw new Error('audio');return r.arrayBuffer();});this.buffers.set(name,await this.context!.decodeAudioData(data));debug('audio.asset-ready',{asset:name});}catch(reason){debug('audio.asset-failed',{asset:name,...errorData(reason)},'warn');}
+ private async loadAssets(names:readonly string[]){
+  try{
+   const context=this.context??=new AudioContext();
+   await Promise.all(names.filter(name=>!this.buffers.has(name)).map(async name=>{
+    try{const data=await fetch(this.url(name)).then(r=>{if(!r.ok)throw new Error('audio');return r.arrayBuffer();});this.buffers.set(name,await context.decodeAudioData(data));debug('audio.asset-ready',{asset:name});}catch(reason){debug('audio.asset-failed',{asset:name,...errorData(reason)},'warn');}
    }));
-  }catch(reason){debug('audio.prepare-failed',errorData(reason),'warn');}})();
-  return this.preparing;
+  }catch(reason){debug('audio.prepare-failed',errorData(reason),'warn');}
+ }
+ prepare(){return this.preparing??=this.loadAssets(['case-opening.mp3','high-grade-accent.mp3']);}
+ prepareReveal(grade:number|null,value:string,settings:Settings){
+  if(!settings.sound||!settings.volume||!isLowResult(grade,value))return;
+  return this.preparingLow??=this.loadAssets(LOW_GRADE_CUES).finally(()=>{this.preparingLow=null;});
  }
  async unlock(){try{this.context??=new AudioContext();await this.context.resume();}catch(reason){debug('audio.unlock-failed',errorData(reason),'warn');}}
  async start(settings:Settings,plan?:SpinPlan){
@@ -60,12 +68,42 @@ export class OpeningAudio {
   source.start(when,offset,duration);source.onended=()=>{source.disconnect();gain.disconnect();this.sources=this.sources.filter(s=>s!==source);};this.sources.push(source);
   return true;
  }
- reveal(grade:number|null,settings:Settings){
-  if(!settings.sound)return;
+ reveal(grade:number|null,settings:Settings,value=''):void|Promise<void>{
+  if(!settings.sound||!settings.volume)return;
+  if(isLowResult(grade,value)){
+   this.stop();
+   const generation=this.playbackGeneration;
+   return this.prepareReveal(grade,value,settings)?.then(()=>{
+    if(this.playbackGeneration!==generation||!this.context||this.context.state==='closed')return;
+    const [first,second]=LOW_GRADE_CUES;
+    const beginning=this.context.currentTime;
+    const firstBuffer=this.buffers.get(first);
+    if(!firstBuffer)return;
+    // Both cues use the audio clock, so the second starts as the first finishes.
+    this.play(first,settings.volume,beginning);
+    this.play(second,settings.volume,beginning+firstBuffer.duration);
+   });
+  }
   if(grade!==null&&grade>=8.5)this.play('high-grade-accent.mp3',settings.volume,undefined,grade>=9.5?6:3.5);
+ }
+ walkoutCue(beat:'pack'|'doors'|'card',settings:Settings){
+  const context=this.context;
+  if(!settings.sound||!settings.volume||context?.state!=='running')return;
+  const [frequency,end,duration]=beat==='pack'?[100,44,.28]:beat==='doors'?[155,57,.42]:[294,440,.36];
+  const voice=context.createOscillator(),gain=context.createGain(),now=context.currentTime;
+  voice.type=beat==='card'?'triangle':'sine';
+  voice.frequency.setValueAtTime(frequency,now);
+  voice.frequency.exponentialRampToValueAtTime(end,now+duration);
+  gain.gain.setValueAtTime(.001,now);
+  gain.gain.exponentialRampToValueAtTime(settings.volume*.16,now+.028);
+  gain.gain.exponentialRampToValueAtTime(.001,now+duration);
+  voice.connect(gain);gain.connect(context.destination);
+  this.walkoutVoices.add(voice);
+  voice.onended=()=>{voice.disconnect();gain.disconnect();this.walkoutVoices.delete(voice);};
+  voice.start(now);voice.stop(now+duration);
  }
  pause(){void this.context?.suspend().catch(()=>{});}
  resume(){void this.context?.resume().catch(()=>{});}
- stop(){for(const source of this.sources){try{source.stop();}catch{/* already ended */}}this.sources=[];}
+ stop(){this.playbackGeneration++;for(const source of [...this.sources,...this.walkoutVoices]){try{source.stop();}catch{/* already ended */}}this.sources=[];this.walkoutVoices.clear();}
  dispose(){this.stop();void this.context?.close();}
 }

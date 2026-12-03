@@ -1,0 +1,196 @@
+/* Stadium opening and result card */
+
+.po-opening-overlay.po-style-fut:is(.po-phase-mystery, .po-phase-saving, .po-phase-counting, .po-phase-card) {
+  overflow: hidden;
+}
+
+.po-opening-overlay.po-style-fut:is(.po-phase-mystery, .po-phase-saving, .po-phase-counting, .po-phase-card) .po-opening-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgb(7 9 13 / 78%) 0%, rgb(7 9 13 / 28%) 68%, transparent 100%);
+}
+
+.po-opening-overlay.po-style-fut .po-opening-header-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.po-opening-overlay.po-style-fut .po-fut-abort {
+  pointer-events: auto;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #415165;
+  border-radius: 8px;
+  background: rgb(14 20 29 / 84%);
+  color: #eef3fa;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.po-opening-overlay.po-style-fut .po-fut-abort:hover {
+  border-color: #86b9f2;
+  background: rgb(24 35 50 / 94%);
+}
+
+.po-opening-overlay.po-style-fut:is(.po-phase-mystery, .po-phase-saving, .po-phase-counting, .po-phase-card) .po-opening-footer {
+  display: none;
+}
+
+.po-opening-overlay.po-style-fut:is(.po-phase-mystery, .po-phase-saving, .po-phase-counting, .po-phase-card) .po-opening-stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.po-opening-overlay.po-style-fut .po-walkout-canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #091016;
+}
+
+.po-walkout-grade {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  color: #fff7e8;
+  font-family: Arial, sans-serif;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+@media (max-width: 420px) {
+  .po-opening-overlay.po-style-fut .po-opening-header-end { gap: 6px; }
+  .po-opening-overlay.po-style-fut .po-fut-abort { padding-inline: 8px; }
+  .po-opening-overlay.po-style-fut.po-phase-mystery .po-opening-count { display: none; }
+}
+/* Portrait grade card shown after the walkout. */
+.po-opening-overlay.po-style-fut .po-result-fut {
+  z-index: 2;
+}
+
+.po-opening-overlay.po-style-fut .po-result-fut .po-result-light {
+  inset: -24% -16%;
+}
+
+.po-opening-overlay.po-style-fut .po-result-fut.po-fut-rank-icon .po-result-light {
+  background:
+    radial-gradient(ellipse at 38% 48%, #be9bff38, transparent 56%),
+    radial-gradient(ellipse at 64% 52%, #7cc8ff30, transparent 60%);
+}
+
+.po-opening-overlay.po-style-fut .po-result-fut .po-tilt {
+  width: min(354px, calc(100vw - 28px), max(195px, calc((100dvh - 160px) * .66)));
+}
+
+.po-opening-overlay.po-style-fut .po-result-fut .po-result-folio {
+  display: grid;
+  align-content: center;
+  aspect-ratio: 2 / 3;
+  min-height: 0;
+  padding: 14% 12%;
+  container-type: inline-size;
+  border: 0;
+  border-radius: 12px;
+  background:
+    var(--po-grade-card-art, none) center / 100% 100% no-repeat,
+    linear-gradient(150deg, #1c2632, #111720 74%);
+  box-shadow: 0 24px 52px #0009;
+}
+
+.po-opening-overlay.po-style-fut .po-result-fut .po-result-folio::before {
+  display: none;
+}
+
+.po-opening-overlay.po-style-fut .po-result-fut .po-result-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.po-opening-overlay.po-style-fut .po-result-fut .po-result-folio-top {
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.po-opening-overlay.po-style-fut .po-result-fut .po-result-seal {
+  width: 29px;
+  height: 31px;
+  border-radius: 7px 7px 13px 13px;
+  background: #0d131b;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.po-opening-overlay.po-style-fut .po-result-fut .po-result-rank-label {
+  color: color-mix(in srgb, var(--po-tier) 80%, #eef4fb);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+}
+
+.po-opening-overlay.po-style-fut .po-result-fut .po-subject {
+  order: 2;
+  margin: 3px 0 5px;
+  font-size: clamp(15px, 9.5cqw, 26px);
+  line-height: 1.14;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.po-opening-overlay.po-style-fut .po-result-fut .po-description {
+  order: 3;
+  padding: 0;
+  font-size: clamp(11px, 5.3cqw, 15px);
+  line-height: 1.32;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.po-opening-overlay.po-style-fut .po-result-fut .po-grade {
+  order: 1;
+  max-width: 100%;
+  margin: 8px 0;
+  font-size: min(128px, var(--po-fut-grade-width, 36cqw));
+  overflow-wrap: anywhere;
+}
+
+.po-fut-card-meta {
+  order: 4;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px 10px;
+  max-width: 100%;
+  margin-top: 12px;
+  color: #d3dae2;
+  font-size: clamp(10px, 4.5cqw, 13px);
+}

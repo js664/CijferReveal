@@ -1,11 +1,12 @@
 {
-  "name": "pack-opening-voor-somtoday",
-  "version": "0.2.8",
+  "name": "cijferreveal-universal",
+  "version": "4.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "node scripts/build.mjs",
+    "build:studio": "node scripts/build-studio.mjs",
     "build:firefox": "node scripts/build.mjs --firefox",
     "build:snapshot": "node scripts/build.mjs --snapshot",
     "build:dev": "node scripts/build.mjs --dev",
@@ -19,13 +20,17 @@
     "build:magister": "npm --prefix magister run build",
     "test:magister": "npm --prefix magister test",
     "validate:magister": "npm --prefix magister run validate",
-    "test:e2e:magister": "npm --prefix magister run test:e2e"
+    "test:e2e:magister": "npm --prefix magister run test:e2e",
+    "test:e2e:universal": "playwright test --config playwright.universal.config.ts",
+    "build:store": "node scripts/build.mjs --store",
+    "build:store:firefox": "node scripts/build.mjs --firefox --store"
   },
   "dependencies": {
     "border-beam": "^1.4.1",
     "motion": "^12.23.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "three": "0.187.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.36.0",
@@ -36,6 +41,7 @@
     "@types/node": "^26.6.4",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "@types/three": "0.187.0",
     "@vitejs/plugin-react": "^5.0.0",
     "eslint": "^9.36.0",
     "fflate": "^0.8.3",

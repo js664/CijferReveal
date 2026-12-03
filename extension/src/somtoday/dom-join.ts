@@ -19,9 +19,9 @@ export function dateVariants(value:string,now=new Date()):string[]{
 }
 export interface CardTuple { subject:string;subtitle:string;weight:string;value:string;family?:string;kind?:'recent'|'subject';date?:string;description?:string;alternative?:boolean; }
 export interface MatchExplanation {candidateCount:number;eligibleCount:number;logicalCount:number;matched:boolean;reason:string;dom:{subject:string;description:string;normalizedDate:string;weight:string;family:string|null};candidates:{family:string;subject:string;description:string;normalizedDate:string;weight:string;testCode:string;columnId:string|null;logicalIdentity:string;attempt:string|null;reason:string}[]}
-function rejectReason(tuple:CardTuple,r:ResultRecord):string|null{
+function rejectReason(tuple:CardTuple,r:ResultRecord,matchValue=true):string|null{
  if(tuple.alternative===true&&!r.variant?.startsWith('alternative-'))return 'Kaart toont alternatieve normering; kandidaat niet';
- if(r.aggregate)return 'Samengesteld gemiddelde/resultaat';if((!r.isCijfer&&!r.isLabel)||!normalizeGradeValue(r.value))return 'Geen individueel cijferresultaat';if(!sameValue(tuple.value,r.value))return 'Zichtbare kaartwaarde komt niet overeen';if(weightValue(tuple.weight)!==weightValue(r.weight))return 'Weging komt niet overeen';if(tuple.family&&r.family!==tuple.family)return 'Dossierfamilie komt niet overeen';
+ if(r.aggregate)return 'Samengesteld gemiddelde/resultaat';if((!r.isCijfer&&!r.isLabel)||!normalizeGradeValue(r.value))return 'Geen individueel cijferresultaat';if(matchValue&&!sameValue(tuple.value,r.value))return 'Zichtbare kaartwaarde komt niet overeen';if(weightValue(tuple.weight)!==weightValue(r.weight))return 'Weging komt niet overeen';if(tuple.family&&r.family!==tuple.family)return 'Dossierfamilie komt niet overeen';
  const title=normalize(tuple.subject),subtitle=normalize(tuple.subtitle),description=normalize(r.description);const recent=normalize(r.subject)===title&&(!description||(tuple.description!==undefined?normalize(tuple.description)===description:subtitle.includes(description)));const subject=tuple.kind==='subject'&&(title===description||!!description&&title.startsWith(description+' geïmporteerd uit '));if(!recent&&!subject)return 'Vak/toetsomschrijving komt niet overeen';
  const date=dateLabel(tuple.date??tuple.subtitle);if(r.date&&!dateVariants(r.date).some(candidate=>date===candidate||(tuple.date===undefined&&date.startsWith(candidate)&&/^(?:\s*[•·–—]\s*|\s+-\s*)/.test(date.slice(candidate.length)))))return 'Datum komt niet overeen';if(!r.date&&!(date===''||/^[•·]/.test(date)))return 'Datum ontbreekt of komt niet overeen';return null;
 }
@@ -31,10 +31,14 @@ export function explainCard(tuple:CardTuple,records:ResultRecord[],logicalKey:(r
  const normalized=(s:string)=>{const d=parseSomtodayDate(s);return Number.isFinite(d.getTime())?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`:'Onbekend';};
  const domDate=candidates.find(x=>!x.reason&&x.record.date)?.record.date;const visibleDate=tuple.date??tuple.subtitle.split(/[•·–—]|\s+-\s+/)[0].trim();const visibleDescription=tuple.kind==='subject'?tuple.subject.trim():tuple.description??tuple.subtitle.split(/[•·–—]|\s+-\s+/).slice(1).join(' ').trim();return {candidateCount:records.length,eligibleCount:eligible.length,logicalCount:identities.size,matched,reason,dom:{subject:tuple.subject.trim()||'Onbekend',description:visibleDescription||'Onbekend',normalizedDate:domDate?normalized(domDate):dateLabel(visibleDate)||'Onbekend',weight:tuple.weight.trim()||'Onbekend',family:tuple.family??null},candidates:candidates.map(({record:r,reason})=>({family:r.family,subject:r.subject,description:r.description,normalizedDate:normalized(r.date),weight:String(weightValue(r.weight)),testCode:r.testCode||'Onbekend',columnId:r.columnId??null,logicalIdentity:logicalKey(r),attempt:r.variant??null,reason:reason??'Metadata komt overeen'}))};
 }
-export function joinCard(tuple:CardTuple,records:ResultRecord[],logicalKey?:(record:ResultRecord)=>string):ResultRecord|null{
+export function joinCard(tuple:CardTuple,records:ResultRecord[],logicalKey?:(record:ResultRecord)=>string,requireUniqueMetadata=false):ResultRecord|null{
+ const identity=logicalKey??recordIdentityKey;
+ // A fellow extension may still be writing a count-up frame after a pause.
+ // Its grade text must not discriminate records that share the same metadata.
+ if(requireUniqueMetadata&&new Set(records.filter(r=>!rejectReason(tuple,r,false)).map(identity)).size!==1)return null;
  if(!normalize(tuple.subject))return null;
  const matches=records.filter(r=>!rejectReason(tuple,r));
- const identities=new Set(matches.map(r=>logicalKey?logicalKey(r):recordIdentityKey(r)));
+ const identities=new Set(matches.map(identity));
  if(identities.size!==1)return null;
  // Identity equivalence was established by the worker before DOM matching.
  // Prefer the progression presentation, matching SOMtoday's merged-card UI.

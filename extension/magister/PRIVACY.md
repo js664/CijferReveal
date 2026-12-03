@@ -2,11 +2,11 @@
 
 Bijgewerkt op 8 oktober 2026. Ontwikkelaar: [js664](https://github.com/js664).
 
-CijferReveal gebruikt je SOMtoday- of Magister-resultaten om cijfers te openen en in je inventaris te tonen. De extensie verandert je cijfers niet.
+CijferReveal gebruikt je SOMtoday- of Magister-resultaten om cijfers met een animatie te openen. De extensie verandert je cijfers niet.
 
 ## Wat bewaart CijferReveal?
 
-De extensie bewaart gegevens die SOMtoday al aan je browser heeft gegeven: het cijfer of de letter, het vak, de toets, de datum en de weging. Ook cijfers die je nog niet hebt geopend kunnen worden bewaard. Verder bewaart de extensie welke cijfers je hebt geopend, je inventaris en je instellingen.
+De extensie bewaart gegevens die SOMtoday al aan je browser heeft gegeven: het cijfer of de letter, het vak, de toets, de datum en de weging. Ook cijfers die je nog niet hebt geopend kunnen worden bewaard. Verder bewaart de extensie welke cijfers je hebt geopend en je instellingen.
 
 Deze gegevens staan alleen in de extensie op jouw apparaat. Om cijfers uit elkaar te houden maakt de extensie lokale codes van bron-id's, met een willekeurige extra waarde. De codes bevatten geen namen, maar zijn wel gevoelig. CijferReveal synchroniseert of verstuurt deze gegevens niet.
 
@@ -24,6 +24,6 @@ De downloadpagina staat op GitHub Pages. Er staan geen advertenties op en we met
 
 De extensie gebruikt je gegevens alleen voor de functies die je ziet. Ze worden niet verkocht, gebruikt voor advertenties of op afstand bekeken door de maker. We volgen ook de extra privacyregels van de Chrome Web Store.
 
-Met **Reset extensie** wis je de inventaris en kun je cijfers opnieuw openen. Eerder gevonden koppelingen blijven bewaard. Verwijder CijferReveal via je browser om ook die lokale gegevens te wissen. Je SOMtoday-gegevens veranderen hierdoor niet.
+Met **Reset extensie** kun je cijfers opnieuw openen. Eerder gevonden koppelingen blijven bewaard. Verwijder CijferReveal via je browser om ook die lokale gegevens te wissen. Je SOMtoday-gegevens veranderen hierdoor niet.
 
 Heb je een privacyvraag? Stel die via [GitHub](https://github.com/js664/CijferReveal/issues). Dit zijn openbare berichten. Deel daar geen cijfers, persoonsgegevens of inloggegevens.

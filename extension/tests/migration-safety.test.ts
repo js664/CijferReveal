@@ -19,7 +19,7 @@ it('repairs invalid settings individually while preserving valid choices',()=>{
 it('rejects corrupted record and alias display snapshots consistently',()=>{
  const state=opened(),display=state.records[key].display!;
  const alias={scope,family:'progression',rawVersion:version,signature:'d'.repeat(64),logicalKey:key,numeric:true,firstSeen:1,display};
- for(const patch of [{value:''},{grade:Infinity},{description:42},{key:'wrong'}]){
+ for(const patch of [{value:''},{grade:Infinity},{grade:null},{description:42},{key:'wrong'}]){
   expect(()=>migrate({...state,records:{[key]:{...state.records[key],display:{...display,...patch}}}})).toThrow();
   expect(()=>migrate({...state,aliases:{[key]:{...alias,display:{...display,...patch}}}})).toThrow();
  }
@@ -32,7 +32,17 @@ it('drops corrupt inventory entries without discarding usable opened results',()
 });
 it('rejects malformed record metadata without silently resetting users',()=>{
  const state=opened();
- for(const patch of [{scope:'raw-id'},{numeric:'yes'},{state:'unknown'},{firstSeen:Infinity},{lastResolvedState:'unknown'}]){
+ for(const patch of [{scope:'raw-id'},{numeric:'yes'},{state:'unknown'},{firstSeen:Infinity},{firstSeen:-1},{display:null},{display:false},{lastResolvedState:'unknown'}]){
   expect(()=>migrate({...state,records:{[key]:{...state.records[key],...patch}}})).toThrow();
  }
+});
+it('rejects coerced schema versions and array-shaped state containers',()=>{
+ const state=opened();
+ for(const schema of ['1',true,[1]])expect(()=>migrate({...state,schema})).toThrow();
+ expect(()=>migrate({...state,coverage:[]})).toThrow();
+});
+it('accepts textual displays with a null grade but drops mismatched numeric snapshots',()=>{
+ const state=opened(),entry=state.collection[0];
+ expect(migrate({...state,collection:[{...entry,value:'V',grade:null}]}).collection).toHaveLength(1);
+ expect(migrate({...state,collection:[{...entry,grade:null},{...entry,openedAt:-1}]}).collection).toEqual([]);
 });

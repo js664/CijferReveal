@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Pack Opening voor SOMtoday",
-  "version": "0.2.8",
-  "description": "Open zichtbare cijfers met een lokale pack opening. Cijfers zijn vooraf bepaald.",
+  "name": "CijferReveal voor SOMtoday en Magister",
+  "version": "4.0.0",
+  "description": "Open zichtbare cijfers met een lokale pack opening. Open Opstelling vanuit SOMtoday.",
   "minimum_chrome_version": "111",
   "icons": {
     "16": "assets/icons/icon-16.png",
@@ -11,11 +11,12 @@
     "128": "assets/icons/icon-128.png"
   },
   "permissions": [
-    "storage"
+    "storage",
+    "webRequest"
   ],
   "host_permissions": [
     "https://leerling.somtoday.nl/*",
-    "https://api.github.com/*"
+    "https://*.magister.net/*"
   ],
   "background": {
     "service_worker": "worker.js",
@@ -27,9 +28,21 @@
       "32": "assets/icons/icon-32.png"
     },
     "default_popup": "popup.html",
-    "default_title": "Pack Opening voor SOMtoday"
+    "default_title": "CijferReveal voor SOMtoday en Magister"
   },
   "content_scripts": [
+    {
+      "matches": [
+        "https://leerling.somtoday.nl/*"
+      ],
+      "css": [
+        "lineup.css"
+      ],
+      "js": [
+        "lineup.js"
+      ],
+      "run_at": "document_idle"
+    },
     {
       "matches": [
         "https://leerling.somtoday.nl/*"
@@ -58,13 +71,49 @@
       ],
       "run_at": "document_start",
       "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://*.magister.net/*"
+      ],
+      "css": [
+        "magister-shield.css"
+      ],
+      "js": [
+        "magister-content.js"
+      ],
+      "run_at": "document_start",
+      "world": "ISOLATED"
+    },
+    {
+      "matches": [
+        "https://*.magister.net/*"
+      ],
+      "js": [
+        "debug-console.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
     }
   ],
   "web_accessible_resources": [
     {
       "resources": [
         "assets/case-opening.mp3",
-        "assets/high-grade-accent.mp3"
+        "assets/high-grade-accent.mp3",
+        "assets/tuco-get-out.mp3",
+        "assets/meme-violin-sad-violin.mp3",
+        "assets/grade-cards/*.webp",
+        "walkout-scene.js"
+      ],
+      "matches": [
+        "https://leerling.somtoday.nl/*",
+        "https://*.magister.net/*"
+      ]
+    },
+    {
+      "resources": [
+        "team-creator/index.html"
       ],
       "matches": [
         "https://leerling.somtoday.nl/*"

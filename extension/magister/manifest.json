@@ -15,8 +15,7 @@
     "webRequest"
   ],
   "host_permissions": [
-    "https://*.magister.net/*",
-    "https://api.github.com/*"
+    "https://*.magister.net/*"
   ],
   "background": {
     "service_worker": "worker.js",
@@ -59,7 +58,11 @@
     {
       "resources": [
         "assets/case-opening.mp3",
-        "assets/high-grade-accent.mp3"
+        "assets/high-grade-accent.mp3",
+        "assets/tuco-get-out.mp3",
+        "assets/meme-violin-sad-violin.mp3",
+        "assets/grade-cards/*.webp",
+        "walkout-scene.js"
       ],
       "matches": [
         "https://*.magister.net/*"

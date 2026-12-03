@@ -23,4 +23,4 @@ strong { display:block; font-size:16px; }
 ::selection { color:#fff; background:#174f86; }
 @media(max-width:520px) { .panel{padding:16px;} li{grid-template-columns:1fr;} .result{justify-content:space-between;} h1{font-size:22px;} }
 
-.prerelease-note{padding:12px 0;margin-bottom:16px;border-bottom:1px solid #d5dde6;color:#4b5a6c}.prerelease-note strong{font-size:14px;color:#182332}.update-notice{display:flex;gap:16px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:20px;padding:12px;background:#edf3fa}.update-notice a{color:#174f86;text-underline-offset:3px}.update-notice a:focus-visible{outline:3px solid #174f86;outline-offset:3px}
+.prerelease-note{padding:12px 0;margin-bottom:16px;border-bottom:1px solid #d5dde6;color:#4b5a6c}.prerelease-note strong{font-size:14px;color:#182332}

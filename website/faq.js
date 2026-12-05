@@ -2,6 +2,15 @@ const faqDialog = document.querySelector('#faq-dialog');
 const faqTrigger = document.querySelector('.faq-link');
 let closeTimer;
 
+faqTrigger.setAttribute('aria-haspopup', 'dialog');
+faqTrigger.setAttribute('aria-controls', 'faq-dialog');
+faqTrigger.addEventListener('click', event => {
+  if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  location.hash = 'faq';
+  syncFaq();
+});
+
 function syncFaq() {
   clearTimeout(closeTimer);
   if (location.hash === '#faq') {

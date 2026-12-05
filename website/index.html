@@ -5,8 +5,31 @@
     <link rel="icon" type="image/png" href="assets/cijferreveal-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#10151c" />
-    <meta name="description" content="Download CijferReveal voor SOMtoday en Magister." />
-    <title>CijferReveal</title>
+    <meta name="description" content="Open je cijfers in SOMtoday en Magister met CijferReveal, een gratis browserextensie die je schoolcijfers toont met een pack opening." />
+    <link rel="canonical" href="https://js664.github.io/CijferReveal/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="nl_NL" />
+    <meta property="og:site_name" content="CijferReveal" />
+    <meta property="og:title" content="CijferReveal voor SOMtoday en Magister" />
+    <meta property="og:description" content="Open je cijfers in SOMtoday en Magister met CijferReveal, een gratis browserextensie die je schoolcijfers toont met een pack opening." />
+    <meta property="og:url" content="https://js664.github.io/CijferReveal/" />
+    <meta property="og:image" content="https://js664.github.io/CijferReveal/assets/cijferreveal-icon.png" />
+    <title>CijferReveal voor SOMtoday en Magister | Cijfers openen</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "CijferReveal voor SOMtoday en Magister",
+        "alternateName": "Cijfer Reveal",
+        "url": "https://js664.github.io/CijferReveal/",
+        "image": "https://js664.github.io/CijferReveal/assets/cijferreveal-icon.png",
+        "description": "Gratis browserextensie die cijfers in SOMtoday en Magister met een pack opening toont.",
+        "applicationCategory": "EducationalApplication",
+        "inLanguage": "nl",
+        "installUrl": "https://chromewebstore.google.com/detail/cijferreveal-voor-somtoda/jkeojbochgppoajlapjbhhhckcciojgj",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" }
+      }
+    </script>
     <style>
       :root {
         color-scheme: dark;
@@ -178,6 +201,7 @@
       .faq-dialog summary::after { content: ''; width: 8px; height: 8px; flex: none; border-right: 1.5px solid var(--blue); border-bottom: 1.5px solid var(--blue); transform: rotate(45deg); transition: transform 180ms ease; }
       .faq-dialog details[open] summary::after { transform: rotate(225deg); }
       .faq-dialog p { max-width: none; margin: 0 0 4px; font-size: 14px; line-height: 1.75; }
+      .faq-more { display: inline-block; margin-top: 16px; }
       footer { margin-top: 26px; color: #929eac; font-size: 12px; letter-spacing: .015em; }
       .privacy-footer { margin-top: 12px; }
       .privacy-link { color: var(--blue); text-underline-offset: 3px; }
@@ -221,7 +245,7 @@
     <main>
       <div class="mark" aria-hidden="true"><img src="assets/cijferreveal-icon.png" width="72" height="72" alt="" /></div>
       <h1>CijferReveal<br />Pack Opening</h1>
-      <p class="provider-intro">Voor SOMtoday en Magister.</p>
+      <p class="provider-intro">Open je cijfers in SOMtoday en Magister met een pack opening. Je schoolcijfer blijft hetzelfde.</p>
       <a class="repo-link download-link store-button" href="https://chromewebstore.google.com/detail/cijferreveal-voor-somtoda/jkeojbochgppoajlapjbhhhckcciojgj" target="_blank" rel="noopener noreferrer">
         <img src="assets/chrome.webp" width="24" height="24" alt="" aria-hidden="true" />
         <span>Chrome Web Store<small>Installeer voor SOMtoday en Magister</small></span>
@@ -237,7 +261,7 @@
         </span>
         <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>
       </a>
-      <a class="repo-link faq-link" href="#faq" aria-haspopup="dialog" aria-controls="faq-dialog">
+      <a class="repo-link faq-link" href="faq.html">
         <span>Veelgestelde vragen</span>
         <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7M7 7h10v10"/></svg>
       </a>
@@ -284,6 +308,7 @@
         <summary>Is CijferReveal beschikbaar in de Chrome Web Store?</summary>
         <p>Ja! De universele CijferReveal-extensie voor SOMtoday en Magister is beschikbaar via de Chrome-knop bovenaan deze pagina.</p>
       </details>
+      <a class="privacy-link faq-more" href="faq.html">Bekijk alle vragen</a>
     </dialog>
     <dialog class="faq-dialog prerelease-dialog" id="magister-warning" aria-labelledby="magister-warning-title">
       <h2 id="magister-warning-title">Magister — voorlopige versie</h2>

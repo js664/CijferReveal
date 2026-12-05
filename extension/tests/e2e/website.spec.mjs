@@ -2,6 +2,20 @@ import {test,expect} from '@playwright/test';
 import {pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {mkdir} from 'node:fs/promises';
+test('FAQ opens the dialog and links to standalone help',async({page})=>{
+ await page.goto(pathToFileURL(resolve('../website/index.html')).href);
+ const trigger=page.getByRole('link',{name:'Veelgestelde vragen'});
+ await expect(trigger).toHaveAttribute('aria-haspopup','dialog');
+ await trigger.press('Enter');
+ const dialog=page.getByRole('dialog',{name:'Veelgestelde vragen'});
+ await expect(dialog).toBeVisible();
+ await page.keyboard.press('Escape');
+ await expect(dialog).toBeHidden();
+ await expect(trigger).toBeFocused();
+ await trigger.click();
+ await dialog.getByRole('link',{name:'Bekijk alle vragen'}).click();
+ await expect(page.getByRole('heading',{name:'Hoe open ik mijn cijfers in SOMtoday?'})).toBeVisible();
+});
 test('provider chooser expands over the blurred button with keyboard and mobile support',async({page})=>{
  await page.goto(pathToFileURL(resolve('../website/index.html')).href);
  const manual=page.locator('.manual-download'),trigger=page.getByRole('button',{name:/Download ZIP/}),som=page.locator('.provider-option').nth(0),magister=page.locator('.provider-option').nth(1);

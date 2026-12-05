@@ -23,5 +23,21 @@ it('offers working store links before optional ZIP downloads and preserves FAQ',
  expect(manual.tagName).toBe('DETAILS');expect(manual.hasAttribute('open')).toBe(false);
  expect(manual.querySelector('.download-trigger')).toBeTruthy();
  expect(stores.every(link=>!!(link.compareDocumentPosition(manual)&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
- expect(page.querySelector('#faq-dialog')?.textContent).toContain('SOMtoday of Magister');expect(page.querySelector('.faq-link')?.getAttribute('aria-controls')).toBe('faq-dialog');
+ expect(page.querySelector('#faq-dialog')?.textContent).toContain('SOMtoday of Magister');expect(page.querySelector('.faq-link')?.getAttribute('href')).toBe('faq.html');
+});
+
+it('lists the public canonical URLs and serves help without a redirect',()=>{
+ const sitemap=new DOMParser().parseFromString(readFileSync('../website/sitemap.xml','utf8'),'application/xml');
+ const base='https://js664.github.io/CijferReveal/';
+ const pages=['index.html','faq.html','privacy.html'];
+ expect([...sitemap.querySelectorAll('loc')].map(node=>node.textContent)).toEqual(pages.map(path=>{
+  const document=new DOMParser().parseFromString(readFileSync('../website/'+path,'utf8'),'text/html');
+  const url=path==='index.html'?base:base+path;
+  expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(url);
+  expect(document.querySelector('meta[name="description"]')?.getAttribute('content')).toBeTruthy();
+  return url;
+ }));
+ const faq=new DOMParser().parseFromString(readFileSync('../website/faq.html','utf8'),'text/html');
+ expect(faq.querySelector('meta[http-equiv="refresh"]')).toBeNull();
+ expect(faq.querySelector('main')?.textContent).toContain('Hoe open ik mijn cijfers in SOMtoday?');
 });
